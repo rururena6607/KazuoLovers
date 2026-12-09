@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   MatchContext,
   OpponentPlayer,
   PlayRecord,
   RecordRepository,
+  RoleChannel,
   SetRecords,
   Side,
 } from '../../contracts/index.ts'
@@ -19,7 +20,15 @@ import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
-import { ROLES, loadRole, visiblePanel, saveRole, waitingText, type RecordRole } from './role.ts'
+import {
+  ROLES,
+  conflictText,
+  loadRole,
+  saveRole,
+  visiblePanel,
+  waitingText,
+  type RecordRole,
+} from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -103,6 +112,21 @@ export default function RecordScreen({
     // 付け足しで出していた欄はやめ、サーブ権の側に戻す
     setView(null)
   }
+  /** 同じ試合を開いているほかの端末の担当（F-14 の二重記録の注意）。repo が対応していなければ空 */
+  const [otherRoles, setOtherRoles] = useState<readonly string[]>([])
+  const roleChannel = useRef<RoleChannel | null>(null)
+  useEffect(() => {
+    if (!repo.joinRoles) return
+    const ch = repo.joinRoles(match.id, setOtherRoles)
+    roleChannel.current = ch
+    return () => {
+      ch.leave()
+      roleChannel.current = null
+      setOtherRoles([])
+    }
+  }, [repo, match.id])
+  useEffect(() => roleChannel.current?.announce(role), [role, repo, match.id])
+  const conflict = conflictText(role, otherRoles)
 
   const [pending, setPending] = useState(0)
   useEffect(() => repo.subscribePending(setPending), [repo])
@@ -340,6 +364,11 @@ export default function RecordScreen({
             </select>
           </label>
         </header>
+        {conflict && (
+          <p className="error" role="alert">
+            {conflict}
+          </p>
+        )}
         {saveError && (
           <p className="error" role="alert">
             {saveError}
