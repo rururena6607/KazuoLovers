@@ -31,6 +31,7 @@ import {
   matchWinner,
   rallyStateOf,
   setWinnersOf,
+  startServingOf,
   type ServingOverride,
 } from './score.ts'
 import ServePanel from './ServePanel.tsx'
@@ -165,7 +166,12 @@ export default function RecordScreen({
   const plays: PlayRecord[] = records
     ? [...records.serves, ...records.receptions, ...records.attacks, ...(records.oppAttacks ?? [])]
     : []
-  const state = rallyStateOf(points, override?.setId === set.id ? override : null)
+  // この端末で切り替えていなければ、得点がないうちは最初の1本からサーブ権を決める（ほかの端末で切り替えた分も分かる）
+  const startServing = points.length === 0 ? startServingOf(records?.serves ?? [], records?.receptions ?? []) : null
+  const state = rallyStateOf(
+    points,
+    override?.setId === set.id ? override : startServing ? { serving: startServing, atPoints: 0 } : null,
+  )
   const winners = setWinnersOf(
     ctx.sets.map((s) => recordsOf(s.id)?.points ?? []),
     bestOf,

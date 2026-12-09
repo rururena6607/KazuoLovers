@@ -84,7 +84,7 @@ export function waitingText(role: RecordRole): string {
     case 'serve':
       return '相手のサーブです。レシーブ係が記録します。自チームのサーブになると入力欄が出ます'
     case 'reception':
-      return '自チームのサーブです。サーブ係が記録します。相手のサーブになると入力欄が出ます'
+      return '自チームのサーブです。サーブ係が記録します。相手のサーブになると入力欄が出ます（セットが相手のサーブから始まるときは、上の「相手のサーブ」を押してください）'
     case 'rally':
       return 'サーブ・レシーブを待っています。ラリーが始まると入力欄が出ます'
     case 'all':
