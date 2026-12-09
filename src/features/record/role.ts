@@ -59,7 +59,7 @@ export interface PanelState {
  * - スパイク係：ラリー中だけ、攻撃している側の欄（自チーム＝アタック、相手＝相手のスパイク）
  * 自分の番でないときは 'none'（画面は「待っています」と出す）
  */
-export function panelOf(s: PanelState): Panel {
+export function visiblePanel(s: PanelState): Panel {
   if (s.showList) return 'list'
   switch (s.role) {
     case 'all':

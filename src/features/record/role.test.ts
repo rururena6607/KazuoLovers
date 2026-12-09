@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadRole, panelOf, saveRole, type PanelState } from './role.ts'
+import { loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
 
 const base: PanelState = {
   role: 'all',
@@ -10,46 +10,46 @@ const base: PanelState = {
   shown: 'us',
 }
 
-describe('panelOf', () => {
+describe('visiblePanel', () => {
   it('すべて：今までどおり（ラリー中はタブ、それ以外はサーブ権の側）', () => {
-    expect(panelOf(base)).toBe('serve')
-    expect(panelOf({ ...base, shown: 'opp' })).toBe('reception')
-    expect(panelOf({ ...base, rally: true, rallyTab: 'attack' })).toBe('attack')
-    expect(panelOf({ ...base, rally: true, rallyTab: 'dig' })).toBe('dig')
+    expect(visiblePanel(base)).toBe('serve')
+    expect(visiblePanel({ ...base, shown: 'opp' })).toBe('reception')
+    expect(visiblePanel({ ...base, rally: true, rallyTab: 'attack' })).toBe('attack')
+    expect(visiblePanel({ ...base, rally: true, rallyTab: 'dig' })).toBe('dig')
     // 付け足しのタブや閉じたときは、サーブ・レシーブの欄
-    expect(panelOf({ ...base, rally: true, rallyTab: 'serve', shown: 'opp' })).toBe('reception')
-    expect(panelOf({ ...base, rally: true, rallyTab: null })).toBe('serve')
+    expect(visiblePanel({ ...base, rally: true, rallyTab: 'serve', shown: 'opp' })).toBe('reception')
+    expect(visiblePanel({ ...base, rally: true, rallyTab: null })).toBe('serve')
   })
 
   it('一覧を開いているときは、どの担当でも一覧', () => {
     for (const role of ['all', 'serve', 'reception', 'rally'] as const) {
-      expect(panelOf({ ...base, role, showList: true })).toBe('list')
+      expect(visiblePanel({ ...base, role, showList: true })).toBe('list')
     }
   })
 
   it('サーブ係：自チームのサーブのときだけ。ラリー中も次のサーブのために出す', () => {
     const s = { ...base, role: 'serve' as const }
-    expect(panelOf(s)).toBe('serve')
-    expect(panelOf({ ...s, rally: true, rallyTab: 'dig', turn: 'opp' })).toBe('serve')
-    expect(panelOf({ ...s, shown: 'opp' })).toBe('none')
+    expect(visiblePanel(s)).toBe('serve')
+    expect(visiblePanel({ ...s, rally: true, rallyTab: 'dig', turn: 'opp' })).toBe('serve')
+    expect(visiblePanel({ ...s, shown: 'opp' })).toBe('none')
   })
 
   it('レシーブ係：相手のサーブのときだけ', () => {
     const s = { ...base, role: 'reception' as const }
-    expect(panelOf(s)).toBe('none')
-    expect(panelOf({ ...s, shown: 'opp' })).toBe('reception')
-    expect(panelOf({ ...s, shown: 'opp', rally: true, rallyTab: 'attack' })).toBe('reception')
+    expect(visiblePanel(s)).toBe('none')
+    expect(visiblePanel({ ...s, shown: 'opp' })).toBe('reception')
+    expect(visiblePanel({ ...s, shown: 'opp', rally: true, rallyTab: 'attack' })).toBe('reception')
   })
 
   it('スパイク係：ラリー中だけ、攻撃している側の欄', () => {
     const s = { ...base, role: 'rally' as const }
-    expect(panelOf(s)).toBe('none')
-    expect(panelOf({ ...s, rally: true, turn: 'us', rallyTab: null })).toBe('attack')
-    expect(panelOf({ ...s, rally: true, turn: 'opp', rallyTab: null })).toBe('dig')
+    expect(visiblePanel(s)).toBe('none')
+    expect(visiblePanel({ ...s, rally: true, turn: 'us', rallyTab: null })).toBe('attack')
+    expect(visiblePanel({ ...s, rally: true, turn: 'opp', rallyTab: null })).toBe('dig')
     // タブで選び直したらそちら
-    expect(panelOf({ ...s, rally: true, turn: 'us', rallyTab: 'dig' })).toBe('dig')
+    expect(visiblePanel({ ...s, rally: true, turn: 'us', rallyTab: 'dig' })).toBe('dig')
     // 付け足しのタブは係の端末にはないので、攻撃している側に戻す
-    expect(panelOf({ ...s, rally: true, turn: 'opp', rallyTab: 'serve' })).toBe('dig')
+    expect(visiblePanel({ ...s, rally: true, turn: 'opp', rallyTab: 'serve' })).toBe('dig')
   })
 })
 

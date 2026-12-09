@@ -19,7 +19,7 @@ import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
-import { ROLES, loadRole, panelOf as panelFor, saveRole, waitingText, type RecordRole } from './role.ts'
+import { ROLES, loadRole, visiblePanel, saveRole, waitingText, type RecordRole } from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -197,10 +197,12 @@ export default function RecordScreen({
         : 'dig'
   /** 押したタブを開く。開いているタブを押し直したら閉じる */
   const openRallyTab = (tab: Exclude<RallyTab, null>) => {
-    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: tab === rallyTab ? null : tab })
+    // スパイク係は欄を閉じられない（閉じても攻撃している側の欄が出る）ので、押し直しても開いたままにする
+    const close = tab === rallyTab && role !== 'rally'
+    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: close ? null : tab })
   }
   /** 出す入力欄。担当（role.ts）とラリーの状態から決める */
-  const panel = panelFor({ role, showList, rally, rallyTab, turn, shown })
+  const panel = visiblePanel({ role, showList, rally, rallyTab, turn, shown })
   const showAttack = panel === 'attack'
   const showDig = panel === 'dig'
   /** ラリー中の欄（アタック・相手のスパイク）を出しているあいだは、サーブ・レシーブの欄を隠す */
@@ -433,9 +435,11 @@ export default function RecordScreen({
           </>
         )}
 
-        {/* 付け足しでサーブ・レシーブの欄を行き来するのは「すべて」の端末だけ（係の端末は自分の欄しか出さない） */}
-        {role === 'all' &&
-          !showList &&
+        {/*
+          直前の1本への付け足し。係の端末でも、サーブ権が移ったあとに自分の1本へ付け足せるように出す
+          （この端末で保存した1本だけが対象なので、サーブ係ならサーブ、レシーブ係ならレシーブだけ）
+        */}
+        {!showList &&
           !showRallyInput &&
           (view !== null ? (
             <div className="row">
