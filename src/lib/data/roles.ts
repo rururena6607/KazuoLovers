@@ -43,7 +43,11 @@ export function createRoleChannels(getClient: () => SupabaseClient) {
   const entryOf = (matchId: string): Entry => {
     const found = entries.get(matchId)
     if (found) return found
-    const key = crypto.randomUUID()
+    // crypto.randomUUID は https か localhost でしか使えない（LAN の http で開いても落ちないように）
+    const key =
+      typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
     const channel = getClient().channel(`roles:${matchId}`, { config: { presence: { key } } })
     const e: Entry = { key, channel, subscribed: false, role: null, listeners: new Set() }
     channel.on('presence', { event: 'sync' }, () => {
