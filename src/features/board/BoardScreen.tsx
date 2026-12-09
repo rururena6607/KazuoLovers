@@ -26,6 +26,7 @@ import {
   type Shape,
 } from './board.ts'
 import { parseOppNumber } from '../record/matchSource.ts'
+import { POSITION_LEGEND, positionRoleMap } from '../../components/positionColors.ts'
 import './board.css'
 
 // 作戦ボード（F-23）。監督がローテーションや守る範囲を説明するのに使う。
@@ -95,6 +96,8 @@ export default function BoardScreen({ players }: Props) {
   const oppTaken = oppNumber !== null && board.opp.some((o) => o.number === oppNumber && o.id !== editingOpp)
 
   const nameOf = new Map(players.map((p) => [p.id, p.name]))
+  /** 駒の色を決めるポジション（監督の要望）。管理画面でポジションが空の選手は今までの色 */
+  const roleOf = positionRoleMap(players)
   const view = halfBounds(side)
   const starters = board.lineup.filter((id): id is string => id !== null)
 
@@ -181,10 +184,11 @@ export default function BoardScreen({ players }: Props) {
   const piece = (id: string, label: string, isOpp: boolean) => {
     const at = pieceAt(board, id)
     if (!at) return null
+    const role = isOpp ? undefined : roleOf.get(id)
     return (
       <g
         key={id}
-        className={isOpp ? 'board-piece is-opp' : 'board-piece'}
+        className={isOpp ? 'board-piece is-opp' : role ? `board-piece is-${role}` : 'board-piece'}
         transform={`translate(${at.x} ${at.y})`}
         onPointerDown={(e) => startPiece(id, e)}
       >
@@ -344,6 +348,17 @@ export default function BoardScreen({ players }: Props) {
         {board.opp.map((o) => piece(o.id, String(o.number), true))}
         {starters.map((id) => piece(id, nameOf.get(id) ?? '?', false))}
       </svg>
+
+      {side === 'ours' && (
+        <ul className="board-legend" aria-label="駒の色（ポジション）">
+          {POSITION_LEGEND.map((l) => (
+            <li key={l.role}>
+              <span className={`board-swatch is-${l.role}`} aria-hidden="true" />
+              {l.label}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="row">
         <button
