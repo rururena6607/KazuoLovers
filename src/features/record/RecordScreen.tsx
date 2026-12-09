@@ -19,6 +19,7 @@ import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
+import { ROLES, loadRole, panelOf as panelFor, saveRole, waitingText, type RecordRole } from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -92,6 +93,15 @@ export default function RecordScreen({
     saveBestOf(match.id, b)
   }
   const [creatingSet, setCreatingSet] = useState(false)
+
+  /** この端末の担当（F-14、T-42）。2〜3台で同じ試合を記録するときに分ける */
+  const [role, setRole] = useState<RecordRole>(() => loadRole())
+  const changeRole = (r: RecordRole) => {
+    setRole(r)
+    saveRole(r)
+    // 付け足しで出していた欄はやめ、サーブ権の側に戻す
+    setView(null)
+  }
 
   const [pending, setPending] = useState(0)
   useEffect(() => repo.subscribePending(setPending), [repo])
@@ -183,8 +193,10 @@ export default function RecordScreen({
   const openRallyTab = (tab: Exclude<RallyTab, null>) => {
     if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: tab === rallyTab ? null : tab })
   }
-  const showAttack = rally && rallyTab === 'attack' && !showList
-  const showDig = rally && rallyTab === 'dig' && !showList
+  /** 出す入力欄。担当（role.ts）とラリーの状態から決める */
+  const panel = panelFor({ role, showList, rally, rallyTab, turn, shown })
+  const showAttack = panel === 'attack'
+  const showDig = panel === 'dig'
   /** ラリー中の欄（アタック・相手のスパイク）を出しているあいだは、サーブ・レシーブの欄を隠す */
   const showRallyInput = showAttack || showDig
 
@@ -309,6 +321,16 @@ export default function RecordScreen({
               練習モード
             </button>
           )}
+          <label className="record-role">
+            担当
+            <select value={role} onChange={(e) => changeRole(e.target.value as RecordRole)}>
+              {ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </header>
         {saveError && (
           <p className="error" role="alert">
@@ -367,7 +389,7 @@ export default function RecordScreen({
           </button>
         </div>
 
-        {rally && !showList && (
+        {rally && !showList && (role === 'all' || role === 'rally') && (
           <>
             <p className={turn === 'us' ? 'rally-hint' : 'rally-hint is-opp'}>
               {turn === 'us'
@@ -391,19 +413,23 @@ export default function RecordScreen({
               >
                 相手のスパイク
               </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                aria-pressed={rallyTab === 'serve'}
-                onClick={() => openRallyTab('serve')}
-              >
-                {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
-              </button>
+              {role === 'all' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-pressed={rallyTab === 'serve'}
+                  onClick={() => openRallyTab('serve')}
+                >
+                  {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
+                </button>
+              )}
             </div>
           </>
         )}
 
-        {!showList &&
+        {/* 付け足しでサーブ・レシーブの欄を行き来するのは「すべて」の端末だけ（係の端末は自分の欄しか出さない） */}
+        {role === 'all' &&
+          !showList &&
           !showRallyInput &&
           (view !== null ? (
             <div className="row">
@@ -464,7 +490,8 @@ export default function RecordScreen({
             />
           </div>
         )}
-        <div hidden={showList || showRallyInput || shown !== 'us'}>
+        {panel === 'none' && <p className="role-waiting">{waitingText(role)}</p>}
+        <div hidden={panel !== 'serve'}>
           <ServePanel
             key={set.id}
             setId={set.id}
@@ -481,7 +508,7 @@ export default function RecordScreen({
             onColSplitsCommit={commitSplits}
           />
         </div>
-        <div hidden={showList || showRallyInput || shown !== 'opp'}>
+        <div hidden={panel !== 'reception'}>
           <ReceptionPanel
             key={set.id}
             setId={set.id}
