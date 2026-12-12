@@ -29,7 +29,9 @@ describe('positionRoleOf', () => {
     expect(positionRoleOf('ミドル')).toBe('middle')
     expect(positionRoleOf('エース')).toBe('ace')
     expect(positionRoleOf('レフト')).toBe('ace')
+    expect(positionRoleOf('アウトサイド')).toBe('ace')
     expect(positionRoleOf('ライト')).toBe('right')
+    expect(positionRoleOf('オポジット')).toBe('right')
   })
 
   it('小文字・空白・「・」があっても読み取る', () => {

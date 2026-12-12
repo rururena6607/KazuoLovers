@@ -12,7 +12,7 @@ const ALIASES: Readonly<Record<PositionRole, readonly string[]>> = {
   setter: ['S', 'SE', 'SET', 'SETTER', 'セッター', 'セッタ'],
   libero: ['LI', 'LIB', 'LIBERO', 'リベロ'],
   middle: ['MB', 'CE', 'MIDDLE', 'CENTER', 'センター', 'ミドル', 'ミドルブロッカー'],
-  ace: ['OH', 'WS', 'AS', 'LEFT', 'ACE', 'エース', 'レフト', 'ウイング', 'ウィング', 'ウイングスパイカー', 'アウトサイドヒッター'],
+  ace: ['OH', 'WS', 'AS', 'LEFT', 'ACE', 'エース', 'レフト', 'ウイング', 'ウィング', 'ウイングスパイカー', 'アウトサイド', 'アウトサイドヒッター'],
   right: ['OP', 'RS', 'OPP', 'RIGHT', 'ライト', 'オポジット'],
 }
 
