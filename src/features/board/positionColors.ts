@@ -1,18 +1,19 @@
 // ポジションごとの駒の色（作戦ボード F-23。監督の要望）。
 // セッター＝黄、リベロ＝赤、センター（ミドル）＝紫、エース（レフト・ウイング）＝白、ライト（オポジット）＝青。
 // 管理画面のポジションは自由に書けるので、よく使う書き方（英語の略・カタカナ）を読み取る。
+// 1文字の略は部によって意味が違う（L＝レフト、C＝キャプテンなど）ので読まない。S（セッター）だけは読む。
 // 読み取れないとき（空・ほかの書き方）は null で、今までの色のままにする。
-import type { Player } from '../contracts/index.ts'
+import type { Player } from '../../contracts/index.ts'
 
 export type PositionRole = 'setter' | 'libero' | 'middle' | 'ace' | 'right'
 
 /** 書き方 → ポジション。比べるときは大文字にし、空白と「・」を除く */
 const ALIASES: Readonly<Record<PositionRole, readonly string[]>> = {
   setter: ['S', 'SE', 'SET', 'SETTER', 'セッター', 'セッタ'],
-  libero: ['L', 'LI', 'LIB', 'LIBERO', 'リベロ'],
-  middle: ['MB', 'M', 'C', 'CE', 'MIDDLE', 'CENTER', 'センター', 'ミドル', 'ミドルブロッカー'],
-  ace: ['OH', 'WS', 'AS', 'W', 'LEFT', 'ACE', 'エース', 'レフト', 'ウイング', 'ウィング', 'ウイングスパイカー', 'アウトサイドヒッター'],
-  right: ['OP', 'RS', 'R', 'OPP', 'RIGHT', 'ライト', 'オポジット'],
+  libero: ['LI', 'LIB', 'LIBERO', 'リベロ'],
+  middle: ['MB', 'CE', 'MIDDLE', 'CENTER', 'センター', 'ミドル', 'ミドルブロッカー'],
+  ace: ['OH', 'WS', 'AS', 'LEFT', 'ACE', 'エース', 'レフト', 'ウイング', 'ウィング', 'ウイングスパイカー', 'アウトサイドヒッター'],
+  right: ['OP', 'RS', 'OPP', 'RIGHT', 'ライト', 'オポジット'],
 }
 
 const normalize = (s: string) => s.toUpperCase().replace(/[\s・･]/g, '')

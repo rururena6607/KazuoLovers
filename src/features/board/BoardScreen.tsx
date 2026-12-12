@@ -26,7 +26,7 @@ import {
   type Shape,
 } from './board.ts'
 import { parseOppNumber } from '../record/matchSource.ts'
-import { POSITION_LEGEND, positionRoleMap } from '../../components/positionColors.ts'
+import { POSITION_LEGEND, positionRoleMap } from './positionColors.ts'
 import './board.css'
 
 // 作戦ボード（F-23）。監督がローテーションや守る範囲を説明するのに使う。

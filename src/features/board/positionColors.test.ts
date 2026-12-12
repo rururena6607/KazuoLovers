@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Player } from '../contracts/index.ts'
+import type { Player } from '../../contracts/index.ts'
 import { positionRoleMap, positionRoleOf } from './positionColors.ts'
 
 const player = (id: string, position: string | null): Player => ({
@@ -15,7 +15,7 @@ const player = (id: string, position: string | null): Player => ({
 describe('positionRoleOf', () => {
   it('英語の略を読み取る', () => {
     expect(positionRoleOf('S')).toBe('setter')
-    expect(positionRoleOf('L')).toBe('libero')
+    expect(positionRoleOf('LI')).toBe('libero')
     expect(positionRoleOf('MB')).toBe('middle')
     expect(positionRoleOf('OH')).toBe('ace')
     expect(positionRoleOf('WS')).toBe('ace')
@@ -42,6 +42,10 @@ describe('positionRoleOf', () => {
     expect(positionRoleOf(null)).toBeNull()
     expect(positionRoleOf('')).toBeNull()
     expect(positionRoleOf('控え')).toBeNull()
+  })
+
+  it('部によって意味が違う1文字の略は読まない（L＝レフト、C＝キャプテンなど）', () => {
+    for (const s of ['L', 'C', 'M', 'R', 'W']) expect(positionRoleOf(s)).toBeNull()
   })
 })
 
