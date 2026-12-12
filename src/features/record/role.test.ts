@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
+import { canEditScore, loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
 
 const base: PanelState = {
   role: 'all',
@@ -78,5 +78,14 @@ describe('loadRole・saveRole', () => {
         },
       }),
     ).not.toThrow()
+  })
+})
+
+describe('canEditScore', () => {
+  it('＋1・−1 は「すべて」とスパイク係だけ（2台で押して2点にならないように）', () => {
+    expect(canEditScore('all')).toBe(true)
+    expect(canEditScore('rally')).toBe(true)
+    expect(canEditScore('serve')).toBe(false)
+    expect(canEditScore('reception')).toBe(false)
   })
 })

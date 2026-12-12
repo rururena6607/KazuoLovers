@@ -28,7 +28,8 @@ const render = (role: RecordRole) => {
     const { repo } = createDemoBackend()
     return renderToString(<RecordScreen repo={repo} ctx={ctx} onNextSet={() => Promise.resolve()} />)
   } finally {
-    Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true })
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
   }
 }
 
@@ -36,6 +37,21 @@ const render = (role: RecordRole) => {
 const visibleWaiting = (html: string) => html.includes('class="role-waiting"')
 
 afterEach(() => data.clear())
+
+/** 得点のボタンが押せないか */
+const scoreLocked = (html: string) => (html.match(/class="score" disabled=""/g) ?? []).length
+
+describe('RecordScreen（得点の ＋1・−1）', () => {
+  it('すべて・スパイク係は押せる', () => {
+    expect(scoreLocked(render('all'))).toBe(0)
+    expect(scoreLocked(render('rally'))).toBe(0)
+  })
+
+  it('サーブ係・レシーブ係は見るだけ（2台で押して2点にならないように）', () => {
+    expect(scoreLocked(render('serve'))).toBe(2)
+    expect(scoreLocked(render('reception'))).toBe(2)
+  })
+})
 
 describe('RecordScreen（同時記録の担当）', () => {
   it('すべて：案内は出さない', () => {

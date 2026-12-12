@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // 得点の数字。タップで+1、長押しで−1（要件定義書 6 章「得点とサーブ権」）。
+// locked のときは見るだけ（同時記録の係の端末。F-14 の二重記録を防ぐ）。
 
 const LONG_PRESS_MS = 500
 
@@ -10,9 +11,11 @@ interface Props {
   serving: boolean
   onPlus: () => void
   onMinus: () => void
+  /** ＋1・−1 を押せなくする */
+  locked?: boolean
 }
 
-export default function ScoreButton({ score, label, serving, onPlus, onMinus }: Props) {
+export default function ScoreButton({ score, label, serving, onPlus, onMinus, locked = false }: Props) {
   const timer = useRef<number | null>(null)
   /** 長押しで −1 したあとの click は +1 にしない */
   const longPressed = useRef(false)
@@ -22,6 +25,7 @@ export default function ScoreButton({ score, label, serving, onPlus, onMinus }: 
     timer.current = null
   }
   const start = () => {
+    if (locked) return
     cancel()
     longPressed.current = false
     timer.current = window.setTimeout(() => {
@@ -37,13 +41,15 @@ export default function ScoreButton({ score, label, serving, onPlus, onMinus }: 
     <button
       type="button"
       className="score"
-      aria-label={`${label} ${score}点（タップで+1、長押しで−1）`}
+      disabled={locked}
+      aria-label={locked ? `${label} ${score}点` : `${label} ${score}点（タップで+1、長押しで−1）`}
       onPointerDown={start}
       onPointerUp={cancel}
       onPointerLeave={cancel}
       onContextMenu={(e) => e.preventDefault()}
       onClick={() => {
         // 長押しのあとの click を1回だけ無視する（キーボードの Enter・Space はそのまま +1）
+        if (locked) return
         if (longPressed.current) longPressed.current = false
         else onPlus()
       }}

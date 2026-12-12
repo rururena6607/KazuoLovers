@@ -19,7 +19,7 @@ import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
-import { ROLES, loadRole, visiblePanel, saveRole, waitingText, type RecordRole } from './role.ts'
+import { ROLES, canEditScore, loadRole, visiblePanel, saveRole, waitingText, type RecordRole } from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -353,6 +353,7 @@ export default function RecordScreen({
             serving={state.serving === 'us'}
             onPlus={() => plus('us')}
             onMinus={() => minus('us')}
+            locked={!canEditScore(role)}
           />
           <span className="score-sep">-</span>
           <ScoreButton
@@ -361,6 +362,7 @@ export default function RecordScreen({
             serving={state.serving === 'opp'}
             onPlus={() => plus('opp')}
             onMinus={() => minus('opp')}
+            locked={!canEditScore(role)}
           />
         </div>
 
