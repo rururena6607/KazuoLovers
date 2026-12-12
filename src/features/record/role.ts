@@ -112,3 +112,12 @@ export function waitingText(role: RecordRole): string {
       return ''
   }
 }
+
+/**
+ * 得点の ＋1・−1 を押せる担当（F-14「二重記録を防ぐ」）。
+ * 2台で同じ点を押すと2点になるので、ラリーの終わりを見ている「すべて」とスパイク係だけにする。
+ * サーブ係・レシーブ係の端末は、得点を見るだけ（エース・ミスなどの自動の得点はそのまま入る）
+ */
+export function canEditScore(role: RecordRole): boolean {
+  return role === 'all' || role === 'rally'
+}

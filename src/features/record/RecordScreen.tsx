@@ -22,6 +22,7 @@ import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
 import {
   ROLES,
+  canEditScore,
   conflictText,
   loadRole,
   saveRole,
@@ -382,6 +383,7 @@ export default function RecordScreen({
             serving={state.serving === 'us'}
             onPlus={() => plus('us')}
             onMinus={() => minus('us')}
+            locked={!canEditScore(role)}
           />
           <span className="score-sep">-</span>
           <ScoreButton
@@ -390,6 +392,7 @@ export default function RecordScreen({
             serving={state.serving === 'opp'}
             onPlus={() => plus('opp')}
             onMinus={() => minus('opp')}
+            locked={!canEditScore(role)}
           />
         </div>
 
