@@ -150,14 +150,12 @@ begin
   insert into public.attacks (client_id, set_id, attacker_id, from_x, from_y, to_x, to_y, speed, result, recorded_at)
   values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 0.2, 0.8, 0.7, 0.2, 'fast', 'kill', now());
 
-  -- ---- 高さ・相手のサーブの速さ・レシーブ待ち（T-54） ----
-  insert into public.serves (client_id, set_id, server_id, serve_type, height, result, recorded_at)
-  values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'float', 'high', 'ace', now());
+  -- ---- 打点・相手のサーブの打った位置と速さ・レシーブ待ち（T-54） ----
   insert into public.attacks (client_id, set_id, attacker_id, height, result, recorded_at)
   values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'low', 'kill', now());
   -- サーブ係が先に作り（受けた選手はまだいない）、レシーブ係が結果を足す
-  insert into public.receptions (client_id, set_id, opp_serve_speed, opp_serve_height, result, recorded_at)
-  values ('70000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 'fast', 'low', 'in', now());
+  insert into public.receptions (client_id, set_id, opp_serve_from_x, opp_serve_speed, result, recorded_at)
+  values ('70000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 0.25, 'fast', 'in', now());
   update public.receptions set receiver_id = '20000000-0000-0000-0000-00000000000a', result = 'A'
   where client_id = '70000000-0000-0000-0000-00000000000a';
   -- 送り直したレシーブ待ちで、結果は in に戻らない
@@ -165,7 +163,7 @@ begin
   values ('70000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 'in', now())
   on conflict (client_id) do nothing;
   select count(*) into n from public.receptions
-  where client_id = '70000000-0000-0000-0000-00000000000a' and result = 'A' and opp_serve_speed = 'fast';
+  where client_id = '70000000-0000-0000-0000-00000000000a' and result = 'A' and opp_serve_speed = 'fast' and opp_serve_from_x = 0.25;
   if n <> 1 then raise exception '確認20 失敗：レシーブ係の結果かサーブ係の項目が消えた'; end if;
   insert into public.opp_attacks (client_id, set_id, result, recorded_at)
   values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'in', now());

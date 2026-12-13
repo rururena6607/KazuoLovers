@@ -14,6 +14,8 @@ import type {
 import {
   courseHeatmap,
   filterByPlayer,
+  filterByServeFrom,
+  serveFromTable,
   playerOptions,
   serveScatter,
   digView,
@@ -436,15 +438,47 @@ describe('speedTable（速さ別。5 章：全体指標と同じ式、速さな�
     ])
   })
 
-  it('アタック：速い＝決定1・継続1 → 決定率 50.0%*', () => {
+  it('アタック：強打＝決定1・継続1 → 決定率 50.0%*', () => {
     const t = speedTable('attack', [
       { ...empty('s1'), attacks: [atk({ speed: 'fast' }), atk({ speed: 'fast', result: 'continue' })] },
     ])
-    expect(t?.rows).toHaveLength(1)
+    expect(t?.rows.map((r) => r.label)).toEqual(['強打'])
     expect(t?.rows[0]?.cells[1]?.text).toBe('50.0%*')
   })
 
-  it('レシーブ：相手のサーブの速さ別・高さ別。A1・B1 → 75.0%*。相手ミスだけの区分は並べない', () => {
+  it('アタックの打点別：高い＝決定1・継続1 → 決定率 50.0%*。打点なしだけなら null', () => {
+    const t = heightTable([
+      { ...empty('s1'), attacks: [atk({ height: 'high' }), atk({ height: 'high', result: 'continue' }), atk({})] },
+    ])
+    expect(t?.rows.map((r) => [r.label, r.cells[0]?.text, r.cells[1]?.text])).toEqual([['高い', '2', '50.0%*']])
+    expect(heightTable([{ ...empty('s1'), attacks: [atk({})] }])).toBeNull()
+  })
+
+  it('打った位置で絞ると、その位置からのコースだけになる（右＝1 から 2 本 → ゾーン1 と 5 に 50% ずつ）', () => {
+    const sets = [
+      {
+        ...empty('s1'),
+        serves: [
+          serve({ fromX: 0.9, toX: 0.1, toY: 0.9 }),
+          serve({ fromX: 0.9, toX: 0.9, toY: 0.9 }),
+          serve({ fromX: 0.1, toX: 0.5, toY: 0.9 }),
+          serve({ fromX: null, toX: 0.5, toY: 0.9 }),
+        ],
+      },
+    ]
+    expect(serveFromTable('serve', sets)?.rows.map((r) => [r.label, r.cells[0]?.text])).toEqual([
+      ['ゾーン5', '1'],
+      ['ゾーン1', '2'],
+    ])
+    const course = courseHeatmap('serve', filterByServeFrom('serve', sets, 1))
+    expect(course.cells.filter((c) => c.count > 0).map((c) => [c.zone, c.text])).toEqual([
+      [1, '50.0%*（1）'],
+      [5, '50.0%*（1）'],
+    ])
+    expect(filterByServeFrom('serve', sets, null)[0]?.serves).toHaveLength(4)
+  })
+
+  it('レシーブ：相手のサーブの速さ別・打った位置別。A1・B1 → 75.0%*。相手ミスだけの区分は並べない', () => {
     const r = (o: Partial<ReceptionRecord>): ReceptionRecord => ({
       kind: 'reception',
       clientId: 'r',
@@ -462,22 +496,23 @@ describe('speedTable（速さ別。5 章：全体指標と同じ式、速さな�
       {
         ...empty('s1'),
         receptions: [
-          r({ oppServeSpeed: 'fast', oppServeHeight: 'high' }),
-          r({ oppServeSpeed: 'fast', oppServeHeight: 'high', result: 'B' }),
+          r({ oppServeSpeed: 'fast', oppServeFromX: 0.1 }),
+          r({ oppServeSpeed: 'fast', oppServeFromX: 0.1, result: 'B' }),
           r({ oppServeSpeed: 'slow', receiverId: null, result: 'opp_miss' }),
         ],
       },
     ]
     for (const [t, label] of [
       [speedTable('reception', sets), '速い'],
-      [heightTable('reception', sets), '高い'],
+      [serveFromTable('reception', sets), 'ゾーン1'],
     ] as const) {
       expect(t?.rows.map((x) => [x.label, x.cells.map((c) => c.text)])).toEqual([[label, ['2', '75.0%*', '0.0%*']]])
     }
+    expect(filterByServeFrom('reception', sets, 1)[0]?.receptions).toHaveLength(2)
   })
 
-  it('速さ・高さを入れた記録がなければ null', () => {
-    expect(heightTable('serve', [{ ...empty('s1'), serves: [serve()] }])).toBeNull()
+  it('速さ・位置を入れた記録がなければ null', () => {
+    expect(serveFromTable('serve', [{ ...empty('s1'), serves: [serve({ fromX: null })] }])).toBeNull()
     expect(speedTable('serve', [{ ...empty('s1'), serves: [serve()] }])).toBeNull()
     expect(speedTable('reception', [empty('s1')])).toBeNull()
   })

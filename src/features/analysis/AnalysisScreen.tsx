@@ -17,6 +17,7 @@ import {
   SCRIMMAGE_NOTE,
   SCRIMMAGE_RECEPTION_NOTE,
   HEIGHT_NOTE,
+  SERVE_FROM_NOTE,
   SPEED_NOTE,
   TAB_LABELS,
   attackMetricsForScrimmage,
@@ -24,6 +25,7 @@ import {
   courseHeatmap,
   digView,
   filterByPlayer,
+  filterByServeFrom,
   heatmap,
   heightTable,
   overallMetrics,
@@ -32,6 +34,7 @@ import {
   practiceView,
   recordsInScope,
   scopeOptions,
+  serveFromTable,
   serveScatter,
   splitPractice,
   serveTypeTable,
@@ -109,6 +112,8 @@ export function AnalysisScreen({
   const [tab, setTab] = useState<Tab>('serve')
   /** ヒートマップ・コース割合・散布図を絞る選手の id。'' は全員（F-22） */
   const [playerFilter, setPlayerFilter] = useState('')
+  /** 同じものを絞る、サーブを打った位置のゾーン。'' はすべて（F-11） */
+  const [fromFilter, setFromFilter] = useState('')
 
   const pickable = kind === 'match' || kind === 'set' || kind === 'opponent'
   const options = useMemo(() => (pickable ? scopeOptions(kind, data) : []), [pickable, kind, data])
@@ -143,9 +148,17 @@ export function AnalysisScreen({
     [tab, matchLike, data.players],
   )
   const filterId = playerChoices.some((o) => o.id === playerFilter) ? playerFilter : ''
+  // サーブを打った位置別の表と、その位置での絞り込み。記録のない位置になったら、すべてに戻す
+  const serveFrom = useMemo(() => (tab === 'attack' ? null : serveFromTable(tab, matchLike)), [tab, matchLike])
+  const fromZone = serveFrom?.rows.some((r) => r.id === fromFilter) ? fromFilter : ''
   const filtered = useMemo(
-    () => filterByPlayer(tab, matchLike, filterId === '' ? null : filterId),
-    [tab, matchLike, filterId],
+    () =>
+      filterByServeFrom(
+        tab,
+        filterByPlayer(tab, matchLike, filterId === '' ? null : filterId),
+        fromZone === '' ? null : Number(fromZone),
+      ),
+    [tab, matchLike, filterId, fromZone],
   )
   const colors = useMemo(() => playerColorMap(data.players), [data.players])
   // タブを切り替えても、範囲の集計はやり直さない。表示用の値は、記録・タブ・選手が変わったときだけ作る
@@ -160,9 +173,9 @@ export function AnalysisScreen({
       scatter: tab === 'serve' ? serveScatter(filtered, data.players, colors) : null,
       dig: tab === 'reception' ? digView(matchLike, splitsOf) : null,
       types: tab === 'serve' ? serveTypeTable(parts ? parts.scrimmageForTypes : matchLike) : null,
-      // 紅白戦のアタックは、Bチームに被ブロックの記録がないので、速さ別・高さ別の表も効果率と失点を除く
+      // 紅白戦のアタックは、Bチームに被ブロックの記録がないので、速さ別・打点別の表も効果率と失点を除く
       speed: ((t) => (t && parts && tab === 'attack' ? attackTableForScrimmage(t) : t))(speedTable(tab, matchLike)),
-      height: ((t) => (t && parts && tab === 'attack' ? attackTableForScrimmage(t) : t))(heightTable(tab, matchLike)),
+      height: tab === 'attack' ? ((t) => (t && parts ? attackTableForScrimmage(t) : t))(heightTable(matchLike)) : null,
       players:
         parts && tab === 'attack'
           ? attackTableForScrimmage(playerTable(tab, matchLike, data.players))
@@ -253,6 +266,21 @@ export function AnalysisScreen({
               ))}
             </select>
           )}
+          {serveFrom && (
+            <select
+              className="an-select"
+              aria-label="サーブを打った位置で絞り込み"
+              value={fromZone}
+              onChange={(e) => setFromFilter(e.target.value)}
+            >
+              <option value="">{tab === 'reception' ? '相手が打った位置：すべて' : '打った位置：すべて'}</option>
+              {serveFrom.rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {`${r.label}から`}
+                </option>
+              ))}
+            </select>
+          )}
           {overview.heat && <Heatmap map={overview.heat} />}
           {overview.course && (
             <>
@@ -284,8 +312,18 @@ export function AnalysisScreen({
           )}
           {overview.height && (
             <>
-              <StatTable title={tab === 'reception' ? '相手のサーブの高さ別' : '高さ別'} nameHeader="高さ" table={overview.height} />
+              <StatTable title="打点別" nameHeader="打点" table={overview.height} />
               <p className="an-note">{HEIGHT_NOTE}</p>
+            </>
+          )}
+          {serveFrom && (
+            <>
+              <StatTable
+                title={tab === 'reception' ? '相手のサーブの打った位置別' : '打った位置別'}
+                nameHeader="位置"
+                table={serveFrom}
+              />
+              <p className="an-note">{SERVE_FROM_NOTE}</p>
             </>
           )}
           <StatTable title="選手別" nameHeader="選手" table={overview.players} />

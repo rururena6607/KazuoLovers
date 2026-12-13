@@ -539,6 +539,27 @@ button {
   font-size: 16px; /* 16px 未満だと iPhone が入力のたびに拡大する */
 }
 
+/*
+ * スマホ：結果のボタンをタブバーのすぐ上に留めて、スクロールなしで押せるようにする（6 章「スクロールなしで1本分」）。
+ * もともと見えている画面（レシーブ・アタックなど）では位置は変わらない。選手が多くて行が増えても隠れない。
+ * コート図は、低い画面だけ高さに合わせて縮める（狭くなりすぎないよう 240px まで）。
+ * 449px はコート図以外（得点・選手・結果・タブバーなど）の高さ、1.364 はコート図＋エンドラインの横÷縦。
+ */
+@media (max-width: 699.98px) {
+  .results {
+    position: sticky;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    z-index: 5;
+    padding: 4px 0;
+    background: var(--bg);
+  }
+  .court:not(.court-full),
+  .endline {
+    max-width: clamp(240px, calc((100dvh - 449px) * 1.364), 100%);
+    margin: 0 auto;
+  }
+}
+
 /* iPad など（縦向きを含む）：幅を広げ、ボタンを大きくする。コート図は大きくなりすぎないようにする */
 @media (min-width: 700px) {
   .app-main {
