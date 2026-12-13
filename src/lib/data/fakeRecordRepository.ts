@@ -6,6 +6,7 @@ import type {
   SetRecords,
   Unsubscribe,
 } from '../../contracts/index.ts'
+import { mergeSave } from './recordParts.ts'
 
 export interface FakeRecordRepository extends RecordRepository {
   /** false のあいだは保存を送信待ちにする。true に戻すと送る */
@@ -68,9 +69,13 @@ export function createFakeRecordRepository(
   }
 
   return {
-    async save(rec) {
-      if (online) saved.set(rec.clientId, rec)
-      else pending.set(rec.clientId, rec)
+    async save(rec, part) {
+      const base = pending.get(rec.clientId) ?? saved.get(rec.clientId)
+      // 係の項目だけの保存で、元の記録がない（消された）なら何もしない（本物と同じ）
+      if (part && !base) return
+      const next = base ? mergeSave(base, rec, part) : rec
+      if (online) saved.set(rec.clientId, next)
+      else pending.set(rec.clientId, next)
       notify()
     },
     async remove(clientId) {

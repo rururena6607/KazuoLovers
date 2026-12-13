@@ -8,6 +8,7 @@ import {
   TABLES,
   attackFromRow,
   oppAttackFromRow,
+  partRow,
   pointFromRow,
   receptionFromRow,
   recordFromRow,
@@ -21,6 +22,7 @@ import {
   type RecordTable,
   type ServeRow,
 } from './recordRows.ts'
+import { isWaiting } from './recordParts.ts'
 import { getSupabase } from './supabaseClient.ts'
 import { startAutoRetry } from './autoRetry.ts'
 import { createIndexedDbPendingStore } from './pendingStore.ts'
@@ -48,11 +50,21 @@ export function createSupabaseRecordStore(getClient: () => SupabaseClient): Remo
     )
 
   return {
-    async upsert(rec) {
+    async upsert(rec, part) {
       const { table, row } = toRow(rec)
       // 型のないクライアントでは、テーブルの和集合から行の型を1つに決められないので、ただのオブジェクトとして渡す
       const values: Record<string, unknown> = { ...row }
-      const { error } = await getClient().from(table).upsert(values, { onConflict: 'client_id' })
+      const waiting = isWaiting(rec)
+      if (!part) {
+        // レシーブ待ちは、もう行があれば上書きしない（レシーブ係の結果を in に戻さない）
+        const { error } = await getClient()
+          .from(table)
+          .upsert(values, { onConflict: 'client_id', ignoreDuplicates: waiting })
+        if (error) throw new Error(error.message)
+        if (!waiting) return
+      }
+      const own = partRow(rec, part ?? 'ball')
+      const { error } = await getClient().from(table).update(own).eq('client_id', rec.clientId)
       if (error) throw new Error(error.message)
     },
     async remove(clientId) {

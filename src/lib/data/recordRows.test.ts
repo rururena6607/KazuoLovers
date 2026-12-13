@@ -38,6 +38,7 @@ const serve: ServeRecord = {
   receiverId: null,
   targetZone: null,
   speed: 'fast',
+  height: 'high',
   recordedAt: '2026-10-15T10:00:01.000Z',
 }
 
@@ -48,6 +49,8 @@ const reception: ReceptionRecord = {
   receiverId: 'p3',
   oppServerId: 'o12',
   oppServeType: 'float',
+  oppServeSpeed: 'slow',
+  oppServeHeight: 'low',
   atX: 0.3,
   atY: 0.7,
   result: 'B',
@@ -66,6 +69,7 @@ const attack: AttackRecord = {
   toX: 0.2,
   toY: 0.9,
   speed: 'slow',
+  height: 'low',
   result: 'kill',
   prevReception: 'A',
   recordedAt: '2026-10-15T10:00:03.000Z',

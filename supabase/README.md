@@ -35,6 +35,14 @@ Supabase CLI を入れていなくても、ダッシュボードの SQL Editor �
 
 流したあと、`tests/rls_check_opp_attacks.sql` を貼って「Run」を押し、`T-48 OK` と出ることを確かめる（ブロックの確認も入っている。最後に rollback する）。
 
+## 係の分担・高さ・相手のサーブの速さ（T-54）
+
+`migrations/20261213010000_record_parts_height.sql` を1回流す（先に T-52 の SQL を流しておく）。`receptions`・`opp_attacks` の `result` に `in`（レシーブ待ち）、`serves`・`attacks` に `height`、`receptions` に `opp_serve_speed`・`opp_serve_height` を足す。既存の記録は変えない。
+
+**アプリを配る（main をマージする）前に流す。** 流す前に配ると、アプリが `height` などの列を読もうとして、**記録の保存・読み込みがすべて失敗する**。
+
+流したあと、`tests/rls_check_opp_attacks.sql` を貼って「Run」を押し、`T-48 OK` と出ることを確かめる（この SQL の確認も入っている。最後に rollback する）。
+
 ## 招待コードでの参加（T-43）
 
 `migrations/20261112000000_invite_code.sql` を1回流し、続けて `migrations/20261112010000_invite_code_fix.sql`（直し：記録のあるチームを消せなかった、など）と `migrations/20261112020000_invite_code_block.sql`（ただ一人の管理者は、ほかに部員がいるチームから移れない）を、この順に1回ずつ流す。**アプリを配る（main をマージする）前に流す。** 流す前に配ると、管理画面の招待コードと参加が「見つからない関数」のエラーになる（ほかの画面は動く）。
