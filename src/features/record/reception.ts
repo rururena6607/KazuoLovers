@@ -1,12 +1,13 @@
 // 相手のサーブ1本と自チームのレシーブを作る（要件定義書 F-09）。画面から切り離してテストする。
-import type { Grade, Height, ReceptionRecord, ServeType, Speed } from '../../contracts/index.ts'
+import type { Grade, ReceptionRecord, ServeType, Speed } from '../../contracts/index.ts'
 
 /** 打った側の入力（サーブ係）。どれも任意 */
 export interface OppServeDraft {
   oppServerId: string | null
   oppServeType: ServeType | null
+  /** 打った位置（相手コートのエンドライン上の x） */
+  oppServeFromX: number | null
   oppServeSpeed: Speed | null
-  oppServeHeight: Height | null
 }
 
 /** 結果ボタンを押す前の入力。受けた位置と、打った側の入力は任意 */
@@ -26,8 +27,8 @@ export const emptyReceptionDraft = (): ReceptionDraft => ({
   at: null,
   oppServerId: null,
   oppServeType: null,
+  oppServeFromX: null,
   oppServeSpeed: null,
-  oppServeHeight: null,
 })
 
 /** 相手ミス以外は受けた選手が要る（receptions テーブルの制約と同じ。被エースは近くにいた選手） */
@@ -53,7 +54,7 @@ export function buildReception(
     oppServerId: draft.oppServerId,
     oppServeType: draft.oppServeType,
     oppServeSpeed: draft.oppServeSpeed,
-    oppServeHeight: draft.oppServeHeight,
+    oppServeFromX: draft.oppServeFromX,
     atX: oppMiss ? null : (draft.at?.x ?? null),
     atY: oppMiss ? null : (draft.at?.y ?? null),
     result: outcome,
@@ -74,7 +75,7 @@ export const buildOppServe = (
   oppServerId: draft.oppServerId,
   oppServeType: draft.oppServeType,
   oppServeSpeed: draft.oppServeSpeed,
-  oppServeHeight: draft.oppServeHeight,
+  oppServeFromX: draft.oppServeFromX,
   atX: null,
   atY: null,
   result: outcome,
@@ -110,7 +111,7 @@ export function attachToReception(rec: ReceptionRecord, patch: ReceptionPatch): 
   if (patch.oppServerId !== undefined) next.oppServerId = patch.oppServerId
   if (patch.oppServeType !== undefined) next.oppServeType = patch.oppServeType
   if (patch.oppServeSpeed !== undefined) next.oppServeSpeed = patch.oppServeSpeed
-  if (patch.oppServeHeight !== undefined) next.oppServeHeight = patch.oppServeHeight
+  if (patch.oppServeFromX !== undefined) next.oppServeFromX = patch.oppServeFromX
   // 何も変わらないときは同じものを返す（画面で保存を省くため）
   const same = (Object.keys(next) as (keyof ReceptionRecord)[]).every((k) => next[k] === rec[k])
   return same ? rec : next

@@ -14,7 +14,7 @@ import { ATTACK_RESULTS, ATTACK_TYPES, playerLabel } from './labels.ts'
 import SpeedPicker from './SpeedPicker.tsx'
 
 // ラリー中のアタックの記録（F-20）。打った選手 → 結果 で確定する（1本2タップ）。
-// 攻撃の種類・バックアタック・打った位置と方向（矢印）・速さは任意。決定・ミス・被ブロックは得点を自動で更新する。
+// 攻撃の種類・バックアタック・打った位置と方向（矢印）・速さ（強打・軟打）・打点は任意。決定・ミス・被ブロックは得点を自動で更新する。
 
 interface Props {
   setId: string
@@ -92,6 +92,7 @@ export default function RallyPanel({ setId, players, prevReception, onSave, colS
       </div>
 
       <SpeedPicker
+        spike
         value={draft.speed}
         onChange={(speed) => update({ speed })}
         height={draft.height}

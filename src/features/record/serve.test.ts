@@ -9,7 +9,6 @@ const draft: ServeDraft = {
   to: { x: 0.2, y: 0.9 },
   receiverId: 'o12',
   speed: 'slow',
-  height: 'high',
 }
 
 describe('buildServe', () => {
@@ -72,7 +71,7 @@ describe('fitsOutcome', () => {
 })
 
 describe('nextDraft', () => {
-  it('サーバー・種類・打つ位置を残し、着弾点・受けた相手・速さ・高さを空にする', () => {
-    expect(nextDraft(draft)).toEqual({ ...draft, to: null, receiverId: null, speed: null, height: null })
+  it('サーバー・種類・打つ位置を残し、着弾点・受けた相手・速さを空にする', () => {
+    expect(nextDraft(draft)).toEqual({ ...draft, to: null, receiverId: null, speed: null })
   })
 })

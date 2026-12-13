@@ -118,7 +118,7 @@ export default function DigPanel({
 
       {mode !== 'receive' && (
         <>
-          <SpeedPicker value={draft.speed} onChange={(speed) => update({ speed })} />
+          <SpeedPicker spike value={draft.speed} onChange={(speed) => update({ speed })} />
 
           <div className="chips chips-sm" role="group" aria-label="打った相手（任意）">
             <span className="chips-label">打った相手</span>

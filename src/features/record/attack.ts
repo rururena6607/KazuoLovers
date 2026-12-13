@@ -12,7 +12,7 @@ import type { CourtSide } from '../../lib/court/index.ts'
 import { toggle } from './labels.ts'
 import { gradeOf } from './reception.ts'
 
-/** 結果ボタンを押す前の入力。攻撃の種類・バックアタック・打った位置と方向・速さ・高さは任意 */
+/** 結果ボタンを押す前の入力。攻撃の種類・バックアタック・打った位置と方向・速さ・打点は任意 */
 export interface AttackDraft {
   attackerId: string | null
   attackType: AttackType | null

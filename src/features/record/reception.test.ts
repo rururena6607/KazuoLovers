@@ -15,7 +15,7 @@ const draft: ReceptionDraft = {
   oppServerId: 'o9',
   oppServeType: 'jump_float',
   oppServeSpeed: 'fast',
-  oppServeHeight: 'low',
+  oppServeFromX: 0.2,
 }
 
 describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
@@ -30,7 +30,7 @@ describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
       oppServerId: 'o9',
       oppServeType: 'jump_float',
       oppServeSpeed: 'fast',
-      oppServeHeight: 'low',
+      oppServeFromX: 0.2,
     })
     expect(buildOppServe(draft, 'opp_miss', ids).result).toBe('opp_miss')
   })
@@ -44,10 +44,10 @@ describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
     expect(completeReception(waiting, emptyReceptionDraft(), 'ace')).toBeNull()
   })
 
-  it('相手のサーブの速さ・高さを、あとから付け足せる', () => {
-    expect(attachToReception(waiting, { oppServeSpeed: 'slow', oppServeHeight: null })).toMatchObject({
+  it('相手のサーブの速さ・打った位置を、あとから付け足せる', () => {
+    expect(attachToReception(waiting, { oppServeSpeed: 'slow', oppServeFromX: 0.9 })).toMatchObject({
       oppServeSpeed: 'slow',
-      oppServeHeight: null,
+      oppServeFromX: 0.9,
       oppServerId: 'o9',
     })
   })

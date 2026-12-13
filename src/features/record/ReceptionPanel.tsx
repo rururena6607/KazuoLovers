@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Court from '../../components/Court.tsx'
 import type { Grade, OpponentPlayer, Player, ReceptionRecord, RecordPart } from '../../contracts/index.ts'
 import AddOppNumber from './AddOppNumber.tsx'
+import EndlinePicker from './EndlinePicker.tsx'
 import { numberLabel } from './scrimmage.ts'
 import { newIds } from './ids.ts'
 import { GRADES, SERVE_TYPES, playerLabel, toggle } from './labels.ts'
@@ -18,7 +19,7 @@ import {
 } from './reception.ts'
 
 // 相手のサーブの記録（F-09）。レシーバー → 結果 で確定する（1本2タップ）。
-// 受けた位置・相手サーバー・相手のサーブの種類・速さ・高さは任意。
+// 受けた位置・相手サーバー・相手のサーブの種類・打った位置・速さは任意。
 // レシーブ係（receiveOnly）では、打った側の項目と「相手ミス」はサーブ係が入れるので出さない。
 // waiting（サーブ係の「入った」）があれば、その1本に結果を足す。なければ（先に記録する）新しい1本を作る。
 // 結果のあとに押すと次の1本の入力になる。直前の1本に付け足すときは「直前の1本に付け足す」を押してから選ぶ。
@@ -112,7 +113,7 @@ export default function ReceptionPanel({
   const oppServerId = target ? target.oppServerId : draft.oppServerId
   const oppServeType = target ? target.oppServeType : draft.oppServeType
   const oppServeSpeed = target ? (target.oppServeSpeed ?? null) : draft.oppServeSpeed
-  const oppServeHeight = target ? (target.oppServeHeight ?? null) : draft.oppServeHeight
+  const oppServeFromX = target ? (target.oppServeFromX ?? null) : draft.oppServeFromX
 
   return (
     <div className="panel">
@@ -171,6 +172,12 @@ export default function ReceptionPanel({
         </>
       )}
 
+      {!receiveOnly && (
+        <>
+          <p className="court-hint">相手が打った位置（任意）：エンドラインをタップ</p>
+          <EndlinePicker side="opponent" x={oppServeFromX} onChange={(x) => setOptional({ oppServeFromX: x })} />
+        </>
+      )}
       <Court
         side="own"
         label="自コート（受けた位置・任意）"
@@ -208,12 +215,7 @@ export default function ReceptionPanel({
               </button>
             ))}
           </div>
-          <SpeedPicker
-            value={oppServeSpeed}
-            onChange={(v) => setOptional({ oppServeSpeed: v })}
-            height={oppServeHeight}
-            onHeightChange={(v) => setOptional({ oppServeHeight: v })}
-          />
+          <SpeedPicker value={oppServeSpeed} onChange={(v) => setOptional({ oppServeSpeed: v })} />
         </>
       )}
     </div>

@@ -84,7 +84,7 @@ const panelOf = (rec: PlayRecord): Side | null =>
 
 /** サーブ係・スパイク係の項目が何も入っていないか（レシーブ係が先に記録した1本を見分ける） */
 const noServeInfo = (r: ReceptionRecord): boolean =>
-  r.oppServerId === null && r.oppServeType === null && !r.oppServeSpeed && !r.oppServeHeight
+  r.oppServerId === null && r.oppServeType === null && !r.oppServeSpeed && (r.oppServeFromX ?? null) === null
 const noSpikeInfo = (r: OppAttackRecord): boolean =>
   r.hitterId === null && r.fromX === null && r.toX === null && r.speed === null
 
