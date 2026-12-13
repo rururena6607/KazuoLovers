@@ -6,7 +6,7 @@ type SplitRecord = ReceptionRecord | OppAttackRecord
 
 /** 係ごとの項目。ここにない項目（clientId・setId・recordedAt）は、作ったときのまま変えない */
 export const RECEPTION_PARTS = {
-  ball: ['oppServerId', 'oppServeType', 'oppServeSpeed', 'oppServeHeight'],
+  ball: ['oppServerId', 'oppServeType', 'oppServeFromX', 'oppServeSpeed'],
   receive: ['receiverId', 'atX', 'atY', 'result'],
 } as const satisfies Record<RecordPart, readonly (keyof ReceptionRecord)[]>
 
