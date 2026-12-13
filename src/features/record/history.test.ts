@@ -199,6 +199,7 @@ describe('相手のスパイク（F-25）', () => {
     expect(editableGrade(dig({ result: 'B' }))).toBe('B')
     expect(editableGrade(dig({ result: 'killed' }))).toBeNull()
     expect(editableGrade(dig({ result: 'opp_error' }))).toBeNull()
+    expect(editableGrade(dig({ result: 'blocked' }))).toBeNull()
     expect(withGrade(dig({ result: 'B' }), 'D')).toMatchObject({ result: 'D' })
     expect(withGrade(dig({ result: 'killed' }), 'D')).toMatchObject({ result: 'killed' })
   })

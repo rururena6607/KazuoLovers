@@ -169,11 +169,11 @@ export const SCRIMMAGE_NOTE =
 export const SCRIMMAGE_RECEPTION_NOTE =
   'Bチームのサーブレシーブ成功率は、受けた相手が記録されたA〜Dの本数だけなので、少し高めに出ることがあります（被エースは入りません）。'
 
-/** アタックのタブの注。被ブロックの記録がないので、Bチームの効果率と失点は出さない */
+/** アタックのタブの注。2026年12月より前の記録に被ブロックがないので、Bチームの効果率と失点は出さない */
 export const SCRIMMAGE_ATTACK_NOTE =
-  'アタックは、Bチームに被ブロックの記録がないため、打数とアタック決定率だけを出しています。'
+  'アタックは、Bチームの被ブロックを記録していない試合があるため（2026年12月より前）、打数とアタック決定率だけを出しています。'
 
-/** 紅白戦のアタックの表から、効果率と失点の列を除く（Bチームの被ブロックが記録されないため） */
+/** 紅白戦のアタックの表から、効果率と失点の列を除く（Bチームの被ブロックがない古い記録があるため） */
 const ATTACK_HIDDEN = new Set(['効果率', '失点'])
 export const attackMetricsForScrimmage = (metrics: readonly Metric[]): Metric[] =>
   metrics.filter((m) => !ATTACK_HIDDEN.has(m.label))
@@ -549,7 +549,7 @@ export const COURSE_NOTES = {
 // ---- 相手のスパイク（F-25） ----
 
 export interface DigView {
-  /** 本数・拾えた率・拾えず・相手ミス */
+  /** 本数・拾えた率・拾えず・ブロック・相手ミス */
   metrics: Metric[]
   /** 落ちた位置の割合（自コート） */
   landing: Heatmap
@@ -559,7 +559,7 @@ export interface DigView {
 
 /**
  * 相手のスパイクの分析（要件定義書 5 章「相手のスパイク」）。
- * 拾えた率 = 拾えた（A〜D）÷（拾えた ＋ 拾えず）。相手ミスは分母に入れない（分母の本数が 10 本未満なら「*」）。
+ * 拾えた率 = 拾えた（A〜D）÷（拾えた ＋ 拾えず）。相手ミスとブロックは分母に入れない（分母の本数が 10 本未満なら「*」）。
  * 位置の割合は、位置を記録した本数に対するそのゾーンの割合
  */
 export function digView(sets: readonly SetRecords[], splitsOf?: SplitsOf): DigView {
@@ -574,6 +574,7 @@ export function digView(sets: readonly SetRecords[], splitsOf?: SplitsOf): DigVi
       { label: '相手のスパイク', cell: countCell(stats.total) },
       { label: '拾えた率', cell: rateCell(stats.digRate, stats.dug + stats.killed) },
       { label: '拾えず', cell: countCell(stats.killed) },
+      { label: 'ブロック', cell: countCell(stats.blocked) },
       { label: '相手ミス', cell: countCell(stats.oppError) },
     ],
     landing: makeHeatmap('own', '落ちた位置の割合', toValues(landing)),
@@ -583,7 +584,7 @@ export function digView(sets: readonly SetRecords[], splitsOf?: SplitsOf): DigVi
 
 /** 相手のスパイクの分母の説明（画面の注） */
 export const DIG_NOTE =
-  '拾えた率は、拾えた（A〜D）÷（拾えた＋拾えず）です（相手ミスは含めません）。位置の割合は、位置を記録したスパイクに対する割合です。'
+  '拾えた率は、拾えた（A〜D）÷（拾えた＋拾えず）です（相手ミスとブロックは含めません）。位置の割合は、位置を記録したスパイクに対する割合です。'
 
 // ---- 練習 ----
 

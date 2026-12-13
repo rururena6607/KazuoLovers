@@ -49,9 +49,23 @@ describe('withDigArrowTap', () => {
   })
 })
 
+describe('ブロック（F-25）', () => {
+  it('ブロックした選手と打った位置は残し、落ちた位置は残さない', () => {
+    const draft = { ...emptyDigDraft(), diggerId: 'p1', from: { x: 0.3, y: 0.4 }, to: { x: 0.8, y: 0.1 } }
+    expect(buildDig(draft, 'blocked', { clientId: 'c', setId: 's', recordedAt: 't' })).toMatchObject({
+      diggerId: 'p1',
+      fromX: 0.3,
+      fromY: 0.4,
+      toX: null,
+      toY: null,
+      result: 'blocked',
+    })
+  })
+})
+
 describe('DIG_RESULTS / digGradeOf', () => {
-  it('ボタンは 拾えず／A／B／C／D／相手ミス の順（F-25）', () => {
-    expect(DIG_RESULTS.map((r) => r.label)).toEqual(['拾えず', 'A', 'B', 'C', 'D', '相手ミス'])
+  it('ボタンは 拾えず／A／B／C／D／ブロック／相手ミス の順（F-25）', () => {
+    expect(DIG_RESULTS.map((r) => r.label)).toEqual(['拾えず', 'A', 'B', 'C', 'D', 'ブロック', '相手ミス'])
   })
   it('A〜D だけが拾えた評価', () => {
     expect(digGradeOf('C')).toBe('C')
