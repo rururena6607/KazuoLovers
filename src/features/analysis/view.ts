@@ -3,6 +3,7 @@
 import type {
   AttackStats,
   GameSet,
+  Height,
   Match,
   Opponent,
   OpponentPlayer,
@@ -16,6 +17,7 @@ import type {
 import type { CourtMark } from '../../components/Court.tsx'
 import { zoneOf } from '../../lib/court/index.ts'
 import {
+  attackStatsByHeight,
   attackStatsByPlayer,
   attackStatsBySpeed,
   bTeamAttacks,
@@ -30,10 +32,13 @@ import {
   practiceStatsByTargetZone,
   practiceStatsOf,
   receptionPositionShare,
+  receptionStatsByOppServeHeight,
+  receptionStatsByOppServeSpeed,
   receptionStatsByPlayer,
   receptionStatsByZone,
   receptionStatsOf,
   serveLandingShare,
+  serveStatsByHeight,
   serveStatsByLandingZone,
   serveStatsByPlayer,
   serveStatsBySpeed,
@@ -341,29 +346,54 @@ export function serveTypeTable(sets: readonly SetRecords[]): Table {
 
 export const SPEED_LABELS: Record<Speed, string> = { fast: '速い', slow: '遅い' }
 
+export const HEIGHT_LABELS: Record<Height, string> = { high: '高い', low: '低い' }
+
+/** 区分ごとの表。記録のある区分だけを並べ、1 つもなければ null */
+function splitTable<K extends string, S>(
+  columns: string[],
+  by: Map<K, S>,
+  labels: Record<K, string>,
+  cellsOf: (s: S) => Cells,
+): Table | null {
+  const rows: TableRow[] = [...by].map(([key, s]) => ({ id: key, label: labels[key], cells: cellsOf(s).cells }))
+  return rows.length === 0 ? null : { columns, rows }
+}
+
+/** 受数のある区分だけ（相手ミス・レシーブ待ちだけの区分は、率が出ないので並べない） */
+const received = <K,>(by: Map<K, ReceptionStats>): Map<K, ReceptionStats> =>
+  new Map([...by].filter(([, s]) => s.receptions > 0))
+
 /**
- * 速さ別の表（F-26）。サーブ・アタックの全体指標と同じ式で出す（5 章「速さ別の成績」）。
- * 速さを入れなかった本数は、どちらにも入れない。速さを入れた記録がなければ null（レシーブにはない）
+ * 速さ別の表（F-26）。全体指標と同じ式で出す（5 章「速さ別・高さ別の成績」）。レシーブは相手のサーブの速さ別。
+ * 速さを入れなかった本数は、どちらにも入れない。速さを入れた記録がなければ null
  */
 export function speedTable(tab: Tab, sets: readonly SetRecords[]): Table | null {
-  const rowsOf = <S,>(by: Map<Speed, S>, cellsOf: (s: S) => Cells): TableRow[] =>
-    [...by].map(([speed, s]) => ({ id: speed, label: SPEED_LABELS[speed], cells: cellsOf(s).cells }))
   switch (tab) {
-    case 'serve': {
-      const rows = rowsOf(serveStatsBySpeed(flat.serves(sets)), serveCells)
-      return rows.length === 0 ? null : { columns: SERVE_COLUMNS, rows }
-    }
-    case 'attack': {
-      const rows = rowsOf(attackStatsBySpeed(flat.attacks(sets)), attackCells)
-      return rows.length === 0 ? null : { columns: ATTACK_COLUMNS, rows }
-    }
+    case 'serve':
+      return splitTable(SERVE_COLUMNS, serveStatsBySpeed(flat.serves(sets)), SPEED_LABELS, serveCells)
+    case 'attack':
+      return splitTable(ATTACK_COLUMNS, attackStatsBySpeed(flat.attacks(sets)), SPEED_LABELS, attackCells)
     case 'reception':
-      return null
+      return splitTable(RECEPTION_COLUMNS, received(receptionStatsByOppServeSpeed(flat.receptions(sets))), SPEED_LABELS, receptionCells)
+  }
+}
+
+/** 高さ別の表（F-26）。数え方は速さ別と同じ */
+export function heightTable(tab: Tab, sets: readonly SetRecords[]): Table | null {
+  switch (tab) {
+    case 'serve':
+      return splitTable(SERVE_COLUMNS, serveStatsByHeight(flat.serves(sets)), HEIGHT_LABELS, serveCells)
+    case 'attack':
+      return splitTable(ATTACK_COLUMNS, attackStatsByHeight(flat.attacks(sets)), HEIGHT_LABELS, attackCells)
+    case 'reception':
+      return splitTable(RECEPTION_COLUMNS, received(receptionStatsByOppServeHeight(flat.receptions(sets))), HEIGHT_LABELS, receptionCells)
   }
 }
 
 /** 速さ別の表の注。速さは任意項目なので、入れなかった本数は含まれない */
 export const SPEED_NOTE = '速さ別は、速さを入力した本数だけで集計しています（入力していない本数は含めません）。'
+/** 高さ別の表の注 */
+export const HEIGHT_NOTE = '高さ別は、高さを入力した本数だけで集計しています（入力していない本数は含めません）。'
 
 // ---- 選手での絞り込みと着弾点の散布図（F-22、T-26） ----
 

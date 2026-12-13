@@ -56,6 +56,8 @@ export function bTeamServes(
       reception: r.result === 'ace' || r.result === 'opp_miss' ? null : r.result,
       receiverId: null,
       targetZone: null,
+      speed: r.oppServeSpeed ?? null,
+      height: r.oppServeHeight ?? null,
       recordedAt: r.recordedAt,
     })
   }
@@ -78,6 +80,8 @@ export function bTeamReceptions(serves: readonly ServeRecord[], members: OppPlay
       receiverId,
       oppServerId: null,
       oppServeType: s.serveType,
+      oppServeSpeed: s.speed ?? null,
+      oppServeHeight: s.height ?? null,
       atX: null,
       atY: null,
       result: s.reception,

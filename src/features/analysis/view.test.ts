@@ -24,6 +24,7 @@ import {
   recordsInScope,
   scopeOptions,
   serveTypeTable,
+  heightTable,
   speedTable,
   splitsOfSets,
   splitPractice,
@@ -443,7 +444,40 @@ describe('speedTable（速さ別。5 章：全体指標と同じ式、速さな�
     expect(t?.rows[0]?.cells[1]?.text).toBe('50.0%*')
   })
 
-  it('速さを入れた記録がない・レシーブは null', () => {
+  it('レシーブ：相手のサーブの速さ別・高さ別。A1・B1 → 75.0%*。相手ミスだけの区分は並べない', () => {
+    const r = (o: Partial<ReceptionRecord>): ReceptionRecord => ({
+      kind: 'reception',
+      clientId: 'r',
+      setId: 's1',
+      receiverId: 'p7',
+      oppServerId: null,
+      oppServeType: null,
+      atX: null,
+      atY: null,
+      result: 'A',
+      recordedAt: '2026-12-13T00:00:00Z',
+      ...o,
+    })
+    const sets = [
+      {
+        ...empty('s1'),
+        receptions: [
+          r({ oppServeSpeed: 'fast', oppServeHeight: 'high' }),
+          r({ oppServeSpeed: 'fast', oppServeHeight: 'high', result: 'B' }),
+          r({ oppServeSpeed: 'slow', receiverId: null, result: 'opp_miss' }),
+        ],
+      },
+    ]
+    for (const [t, label] of [
+      [speedTable('reception', sets), '速い'],
+      [heightTable('reception', sets), '高い'],
+    ] as const) {
+      expect(t?.rows.map((x) => [x.label, x.cells.map((c) => c.text)])).toEqual([[label, ['2', '75.0%*', '0.0%*']]])
+    }
+  })
+
+  it('速さ・高さを入れた記録がなければ null', () => {
+    expect(heightTable('serve', [{ ...empty('s1'), serves: [serve()] }])).toBeNull()
     expect(speedTable('serve', [{ ...empty('s1'), serves: [serve()] }])).toBeNull()
     expect(speedTable('reception', [empty('s1')])).toBeNull()
   })

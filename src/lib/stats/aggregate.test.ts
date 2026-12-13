@@ -6,6 +6,7 @@ import type {
   SetRecords,
 } from '../../contracts/index.ts'
 import {
+  attackStatsByHeight,
   attackStatsByPlayer,
   isBackAttack,
   attackStatsByPrevReception,
@@ -17,12 +18,15 @@ import {
   practiceStatsByPlayer as practiceStatsByPlayerWith,
   practiceStatsByTargetZone as practiceStatsByTargetZoneWith,
   practiceStatsOf as practiceStatsOfWith,
+  receptionStatsByOppServeHeight,
+  receptionStatsByOppServeSpeed,
   receptionStatsByOppServeType,
   receptionStatsByPlayer,
   receptionStatsByZone as receptionStatsByZoneWith,
   serveStatsByFromZone as serveStatsByFromZoneWith,
   serveStatsByLandingZone as serveStatsByLandingZoneWith,
   serveStatsByPlayer,
+  serveStatsByHeight,
   serveStatsBySpeed,
   serveStatsByType,
   summaryByGroup,
@@ -363,6 +367,52 @@ describe('セット別・相手別の要約', () => {
 
   it('キーが null のセットは入れない', () => {
     expect(summaryByGroup(sets, () => null).size).toBe(0)
+  })
+})
+
+describe('高さ別と、相手のサーブの速さ別・高さ別（F-26。5 章「速さ別・高さ別の成績」）', () => {
+  it('サーブ：高い＝エース1・C1・ミス1 の3本 →（100 ＋ 25 − 25）÷ 3 ≒ 33.3%、低い＝A1・D1 の2本 → 25 ÷ 2 = 12.5%', () => {
+    const by = serveStatsByHeight([
+      serve({ height: 'low', reception: 'A' }),
+      serve({ height: 'low', reception: 'D' }),
+      serve({ height: 'high', result: 'ace', reception: null }),
+      serve({ height: 'high', reception: 'C' }),
+      serve({ height: 'high', result: 'miss', reception: null, missType: 'net' }),
+      serve({ height: null, result: 'ace', reception: null }), // 高さなし：どちらにも入れない
+      serve({ result: 'ace', reception: null }),
+    ])
+    expect([...by.keys()]).toEqual(['high', 'low'])
+    expect(by.get('high')?.efficiency).toBeCloseTo(33.33, 1)
+    expect(by.get('low')?.efficiency).toBe(12.5)
+  })
+
+  it('アタック：高い＝決定1・継続1 の2本 → 決定率 50%。高さなしは入れない', () => {
+    const by = attackStatsByHeight([
+      attack({ height: 'high', result: 'kill' }),
+      attack({ height: 'high', result: 'continue' }),
+      attack({ result: 'kill' }),
+    ])
+    expect([...by.keys()]).toEqual(['high'])
+    expect(by.get('high')?.killRate).toBe(50)
+  })
+
+  it('レシーブ：相手のサーブが速い＝A1・B1・被エース1・レシーブ待ち1 → 受数3、（100 ＋ 50）÷ 3 = 50%、被エース率 33.3%', () => {
+    const records = [
+      reception({ oppServeSpeed: 'fast', oppServeHeight: 'low', result: 'A' }),
+      reception({ oppServeSpeed: 'fast', oppServeHeight: 'low', result: 'B' }),
+      reception({ oppServeSpeed: 'fast', oppServeHeight: 'low', result: 'ace' }),
+      reception({ oppServeSpeed: 'fast', oppServeHeight: 'low', result: 'in', receiverId: null }),
+      reception({ result: 'D' }),
+    ]
+    for (const s of [
+      receptionStatsByOppServeSpeed(records).get('fast'),
+      receptionStatsByOppServeHeight(records).get('low'),
+    ]) {
+      expect(s?.receptions).toBe(3)
+      expect(s?.successRate).toBe(50)
+      expect(s?.acedRate).toBeCloseTo(33.33, 1)
+    }
+    expect(receptionStatsByOppServeSpeed(records).size).toBe(1)
   })
 })
 

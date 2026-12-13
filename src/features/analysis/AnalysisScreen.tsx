@@ -16,6 +16,7 @@ import {
   SCRIMMAGE_ATTACK_NOTE,
   SCRIMMAGE_NOTE,
   SCRIMMAGE_RECEPTION_NOTE,
+  HEIGHT_NOTE,
   SPEED_NOTE,
   TAB_LABELS,
   attackMetricsForScrimmage,
@@ -24,6 +25,7 @@ import {
   digView,
   filterByPlayer,
   heatmap,
+  heightTable,
   overallMetrics,
   playerOptions,
   playerTable,
@@ -158,8 +160,9 @@ export function AnalysisScreen({
       scatter: tab === 'serve' ? serveScatter(filtered, data.players, colors) : null,
       dig: tab === 'reception' ? digView(matchLike, splitsOf) : null,
       types: tab === 'serve' ? serveTypeTable(parts ? parts.scrimmageForTypes : matchLike) : null,
-      // 紅白戦のアタックは、Bチームに被ブロックの記録がないので、速さ別の表も効果率と失点を除く
+      // 紅白戦のアタックは、Bチームに被ブロックの記録がないので、速さ別・高さ別の表も効果率と失点を除く
       speed: ((t) => (t && parts && tab === 'attack' ? attackTableForScrimmage(t) : t))(speedTable(tab, matchLike)),
+      height: ((t) => (t && parts && tab === 'attack' ? attackTableForScrimmage(t) : t))(heightTable(tab, matchLike)),
       players:
         parts && tab === 'attack'
           ? attackTableForScrimmage(playerTable(tab, matchLike, data.players))
@@ -275,8 +278,14 @@ export function AnalysisScreen({
           {overview.types && <StatTable title="サーブの種類別" nameHeader="種類" table={overview.types} />}
           {overview.speed && (
             <>
-              <StatTable title="速さ別" nameHeader="速さ" table={overview.speed} />
+              <StatTable title={tab === 'reception' ? '相手のサーブの速さ別' : '速さ別'} nameHeader="速さ" table={overview.speed} />
               <p className="an-note">{SPEED_NOTE}</p>
+            </>
+          )}
+          {overview.height && (
+            <>
+              <StatTable title={tab === 'reception' ? '相手のサーブの高さ別' : '高さ別'} nameHeader="高さ" table={overview.height} />
+              <p className="an-note">{HEIGHT_NOTE}</p>
             </>
           )}
           <StatTable title="選手別" nameHeader="選手" table={overview.players} />
