@@ -209,6 +209,10 @@ describe('pointFor：相手のスパイク（opp_attack）', () => {
     expect(pointFor(oppAttack('opp_error'))).toEqual({ side: 'us', cause: 'opp_attack_error' })
   })
 
+  it('自チームのブロック：自チームに +1（opp_blocked）', () => {
+    expect(pointFor(oppAttack('blocked'))).toEqual({ side: 'us', cause: 'opp_blocked' })
+  })
+
   it('拾えた（A〜D）：ラリーが続くので null', () => {
     for (const g of ['A', 'B', 'C', 'D'] as const) expect(pointFor(oppAttack(g))).toBeNull()
   })

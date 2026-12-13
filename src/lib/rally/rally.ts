@@ -71,6 +71,8 @@ export const pointFor: PointFor = (rec) => {
           return { side: 'opp', cause: 'opp_kill' }
         case 'opp_error':
           return { side: 'us', cause: 'opp_attack_error' }
+        case 'blocked':
+          return { side: 'us', cause: 'opp_blocked' }
         case 'A':
         case 'B':
         case 'C':
