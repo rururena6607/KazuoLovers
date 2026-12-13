@@ -51,6 +51,23 @@ export function servingOf(points: readonly PointRecord[], override: ServingOverr
   return points.at(-1)?.side ?? 'us'
 }
 
+/**
+ * まだ得点がないときの、セットの最初のサーブ権を記録から決める（同時記録 F-14）。
+ * 切替ボタンは押した端末にしか効かないので、ほかの端末は最初の1本で知る：
+ * 最初の1本が自チームのサーブなら自チーム、レシーブ（相手のサーブ）なら相手。記録がなければ null
+ */
+export function startServingOf(
+  serves: readonly { recordedAt: string }[],
+  receptions: readonly { recordedAt: string }[],
+): Side | null {
+  const s = serves[0]
+  const r = receptions[0]
+  if (!s && !r) return null
+  if (!r) return 'us'
+  if (!s) return 'opp'
+  return byRecordedAt(s, r) <= 0 ? 'us' : 'opp'
+}
+
 export function rallyStateOf(
   points: readonly PointRecord[],
   override: ServingOverride | null,
