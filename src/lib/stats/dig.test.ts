@@ -49,6 +49,12 @@ describe('digStatsOf（拾えた率。要件定義書 5 章の計算例）', () 
     expect(digStatsOf([]).digRate).toBeNull()
   })
 
+  it('ブロックは本数だけ数え、拾えた率を変えない（5 章の計算例：ブロック2を足して12本）', () => {
+    const s = digStatsOf([...records, ...many('blocked', 2)])
+    expect(s).toMatchObject({ total: 12, dug: 6, killed: 3, oppError: 1, blocked: 2 })
+    expect(s.digRate).toBeCloseTo(66.67, 1)
+  })
+
   it('全部拾えずなら 0%', () => {
     expect(digStatsOf(many('killed', 2)).digRate).toBe(0)
   })

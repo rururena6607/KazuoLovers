@@ -148,4 +148,8 @@ describe('bTeamAttacks（相手のスパイクから。打った相手選手が�
     expect(stats.kills).toBe(2)
     expect(stats.killRate).toBe(40)
   })
+
+  it('ブロックは被ブロックとして打数に入る', () => {
+    expect(bTeamAttacks([opp('blocked', 'b7')], members).map((a) => a.result)).toEqual(['blocked'])
+  })
 })

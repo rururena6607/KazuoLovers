@@ -134,6 +134,8 @@ export function scoreTrend(set: SetRecords, players: readonly Player[]): TrendRo
   for (const s of set.serves) playerIdOf.set(s.clientId, s.serverId)
   for (const r of set.receptions) playerIdOf.set(r.clientId, r.receiverId)
   for (const a of set.attacks) playerIdOf.set(a.clientId, a.attackerId)
+  // 相手のスパイクは、ブロックで得点したときだけブロックした選手を出す
+  for (const o of set.oppAttacks ?? []) if (o.result === 'blocked') playerIdOf.set(o.clientId, o.diggerId)
 
   let our = 0
   let opp = 0

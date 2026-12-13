@@ -132,7 +132,11 @@ begin
   -- ---- 得点の理由 ----
   insert into public.points (client_id, set_id, side, cause, our_score, opp_score, recorded_at) values
     (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'opp', 'opp_kill', 0, 1, now()),
-    (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'us', 'opp_attack_error', 1, 1, now());
+    (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'us', 'opp_attack_error', 1, 1, now()),
+    (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'us', 'opp_blocked', 2, 1, now());
+  -- 自チームのブロック（T-52）。ブロックした選手を digger_id に入れる
+  insert into public.opp_attacks (client_id, set_id, digger_id, result, recorded_at)
+  values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'blocked', now());
   begin
     insert into public.points (client_id, set_id, side, cause, our_score, opp_score, recorded_at)
     values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'us', 'unknown', 1, 1, now());

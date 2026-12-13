@@ -9,7 +9,7 @@ import type {
   SetRecords,
 } from '../../contracts/index.ts'
 import { type ColSplits, zoneOf } from '../../lib/court/index.ts'
-import { digGradeOf } from './dig.ts'
+import { DIG_RESULTS, digGradeOf } from './dig.ts'
 import { ATTACK_RESULTS, MISS_TYPES } from './labels.ts'
 import { gradeOf } from './reception.ts'
 import { byRecordedAt } from './score.ts'
@@ -120,7 +120,7 @@ export function describeEntry(
     case 'opp_attack': {
       const hitter = opp(entry.hitterId)
       const digger = own(entry.diggerId)
-      const label = entry.result === 'killed' ? '拾えず' : entry.result === 'opp_error' ? '相手ミス' : entry.result
+      const label = DIG_RESULTS.find((r) => r.value === entry.result)?.label ?? null
       return join(hitter ? `${hitter} → 相手スパイク` : '相手スパイク', digger, label)
     }
     case 'point':

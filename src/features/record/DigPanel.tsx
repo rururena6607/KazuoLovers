@@ -8,9 +8,9 @@ import { newIds } from './ids.ts'
 import { playerLabel, toggle } from './labels.ts'
 import SpeedPicker from './SpeedPicker.tsx'
 
-// 相手のスパイクの記録（F-25）。結果ボタン（拾えず／A〜D／相手ミス）で確定する（最短1タップ）。
-// 拾った選手・打った相手の背番号・矢印（打った位置 → 落ちた位置）・速さは任意。
-// 拾えず・相手ミスは得点を自動で更新する（6 章「得点とサーブ権」）。
+// 相手のスパイクの記録（F-25）。結果ボタン（拾えず／A〜D／ブロック／相手ミス）で確定する（最短1タップ）。
+// 拾った選手（ブロックならブロックした選手）・打った相手の背番号・矢印（打った位置 → 落ちた位置）・速さは任意。
+// 拾えず・ブロック・相手ミスは得点を自動で更新する（6 章「得点とサーブ権」）。
 
 interface Props {
   setId: string
@@ -44,7 +44,7 @@ export default function DigPanel({
 
   return (
     <div className="panel">
-      <div className="chips" role="group" aria-label="拾った選手（任意）">
+      <div className="chips" role="group" aria-label="拾った・ブロックした選手（任意）">
         {players.map((p) => (
           <button
             key={p.id}
@@ -63,7 +63,7 @@ export default function DigPanel({
           <button
             key={r.value}
             type="button"
-            // 「拾えず」「相手ミス」は A〜D より文字が多いので、少し広くして折り返さない
+            // 「拾えず」「ブロック」「相手ミス」は A〜D より文字が多いので、少し広くして折り返さない
             className={r.label.length > 1 ? 'btn btn-word' : 'btn'}
             onClick={() => confirm(r.value)}
           >

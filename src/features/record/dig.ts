@@ -35,13 +35,14 @@ export function withDigArrowTap(
   return side === 'opponent' ? { ...draft, from: p } : { ...draft, to: p }
 }
 
-/** 結果ボタン（F-25「拾えず／A／B／C／D／相手ミス」）の並び */
+/** 結果ボタン（F-25「拾えず／A／B／C／D／ブロック／相手ミス」）の並び */
 export const DIG_RESULTS: readonly { value: OppAttackResult; label: string }[] = [
   { value: 'killed', label: '拾えず' },
   { value: 'A', label: 'A' },
   { value: 'B', label: 'B' },
   { value: 'C', label: 'C' },
   { value: 'D', label: 'D' },
+  { value: 'blocked', label: 'ブロック' },
   { value: 'opp_error', label: '相手ミス' },
 ]
 
@@ -49,12 +50,16 @@ export const DIG_RESULTS: readonly { value: OppAttackResult; label: string }[] =
 export const digGradeOf = (result: OppAttackResult): Grade | null =>
   result === 'killed' || result === 'blocked' || result === 'opp_error' ? null : result
 
-/** 確定した1本。結果ボタンで確定し、ほかは任意なので必ず作れる。入れたものをそのまま残す */
+/**
+ * 確定した1本。結果ボタンで確定し、ほかは任意なので必ず作れる。入れたものをそのまま残す。
+ * ブロックは自コートに落ちていないので、落ちた位置だけは残さない（5 章「相手のスパイク」）
+ */
 export function buildDig(
   draft: DigDraft,
   result: OppAttackResult,
   ids: { clientId: string; setId: string; recordedAt: string },
 ): OppAttackRecord {
+  const to = result === 'blocked' ? null : draft.to
   return {
     kind: 'opp_attack',
     clientId: ids.clientId,
@@ -63,8 +68,8 @@ export function buildDig(
     diggerId: draft.diggerId,
     fromX: draft.from?.x ?? null,
     fromY: draft.from?.y ?? null,
-    toX: draft.to?.x ?? null,
-    toY: draft.to?.y ?? null,
+    toX: to?.x ?? null,
+    toY: to?.y ?? null,
     speed: draft.speed,
     result,
     recordedAt: ids.recordedAt,

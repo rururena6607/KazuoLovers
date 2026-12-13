@@ -5,7 +5,7 @@
 //   Bのレシーブ  ← Aのサーブ（受けた相手 receiverId が入っていて、結果が A〜D の記録だけ）
 //   Bのアタック  ← 相手のスパイク（打った相手選手 hitterId が入っている記録だけ）
 // 部員が分かる本数だけを数え、任意項目が空の記録は誰の本数にも入れない。
-// Bのアタックは被ブロックの記録がないので、効果率と失点は出さない（呼ぶ側が打数と決定率だけを出す）。
+// Bのアタックは、2026年12月より前の記録に被ブロックがないので、効果率と失点は出さない（呼ぶ側が打数と決定率だけを出す）。
 import type {
   AttackRecord,
   OppAttackRecord,
@@ -85,7 +85,15 @@ export function bTeamReceptions(serves: readonly ServeRecord[], members: OppPlay
   return out
 }
 
-/** Bチームのアタック。拾えず＝決定、A〜D＝継続、相手ミス＝ミス */
+/** 相手のスパイクの結果を、Bチームのアタックの結果に読み替える（拾えず＝決定、A〜D＝継続、相手ミス＝ミス、ブロック＝被ブロック） */
+function bAttackResult(result: OppAttackRecord['result']): AttackRecord['result'] {
+  if (result === 'killed') return 'kill'
+  if (result === 'opp_error') return 'error'
+  if (result === 'blocked') return 'blocked'
+  return 'continue'
+}
+
+/** Bチームのアタック */
 export function bTeamAttacks(opp: readonly OppAttackRecord[], members: OppPlayerMap): AttackRecord[] {
   const out: AttackRecord[] = []
   for (const o of opp) {
@@ -101,7 +109,7 @@ export function bTeamAttacks(opp: readonly OppAttackRecord[], members: OppPlayer
       toX: null,
       toY: null,
       speed: o.speed ?? null,
-      result: o.result === 'killed' ? 'kill' : o.result === 'opp_error' ? 'error' : 'continue',
+      result: bAttackResult(o.result),
       prevReception: null,
       recordedAt: o.recordedAt,
     })
