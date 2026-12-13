@@ -474,7 +474,7 @@ describe('digView（相手のスパイク。要件定義書 5 章の計算例）
 
   it('本数・拾えた率・拾えず・相手ミスを出す（セットをまたいで合計）', () => {
     const texts = Object.fromEntries(digView(sets).metrics.map((m) => [m.label, m.cell.text]))
-    expect(texts).toEqual({ 相手のスパイク: '10', 拾えた率: '66.7%*', 拾えず: '3', 相手ミス: '1' })
+    expect(texts).toEqual({ 相手のスパイク: '10', 拾えた率: '66.7%*', 拾えず: '3', ブロック: '0', 相手ミス: '1' })
   })
 
   it('拾えた率の分母（拾えた＋拾えず）が 10 本以上なら「*」を付けない', () => {

@@ -190,6 +190,30 @@ describe('scoreTrend', () => {
     ])
   })
 
+  it('ブロックで得点したら、ブロックした選手を出す（F-25）', () => {
+    const blockSet: SetRecords = {
+      ...empty('s1'),
+      oppAttacks: [
+        {
+          kind: 'opp_attack',
+          clientId: 'oa1',
+          setId: 's1',
+          hitterId: null,
+          diggerId: 'p7',
+          fromX: null,
+          fromY: null,
+          toX: null,
+          toY: null,
+          speed: null,
+          result: 'blocked',
+          recordedAt: '2026-12-13T00:00:00Z',
+        },
+      ],
+      points: [point(1, { side: 'us', cause: 'opp_blocked', sourceId: 'oa1', ourScore: 1, oppScore: 0 })],
+    }
+    expect(scoreTrend(blockSet, players)[0]?.text).toBe('7 渡辺 ブロック')
+  })
+
   it('−1 で途中の得点が消えても、番号は 1 から続き、点数は残った得点を数える', () => {
     // 自 1-0、相 1-1、自 2-1 のうち、相手の得点（pt2）を消した。残りの記録には古い点数が入っている
     const removed: SetRecords = {
