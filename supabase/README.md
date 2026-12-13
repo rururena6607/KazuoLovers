@@ -35,11 +35,11 @@ Supabase CLI を入れていなくても、ダッシュボードの SQL Editor �
 
 流したあと、`tests/rls_check_opp_attacks.sql` を貼って「Run」を押し、`T-48 OK` と出ることを確かめる（ブロックの確認も入っている。最後に rollback する）。
 
-## 係の分担・高さ・相手のサーブの速さ（T-54）
+## 係の分担・打点・相手のサーブの打った位置と速さ（T-54）
 
-`migrations/20261213010000_record_parts_height.sql` を1回流す（先に T-52 の SQL を流しておく）。`receptions`・`opp_attacks` の `result` に `in`（レシーブ待ち）、`serves`・`attacks` に `height`、`receptions` に `opp_serve_speed`・`opp_serve_height` を足す。既存の記録は変えない。
+`migrations/20261213010000_record_parts_height.sql` と `migrations/20261214000000_opp_serve_position.sql` を、この順に1回ずつ流す（先に T-52 の SQL を流しておく）。1つめは、`receptions`・`opp_attacks` の `result` に `in`（レシーブ待ち）、`serves`・`attacks` に `height`、`receptions` に `opp_serve_speed`・`opp_serve_height` を足す。2つめは、監督の返事に合わせて、`receptions` に `opp_serve_from_x`（相手がサーブを打った位置）を足し、使わないことになったサーブの高さの列（`serves.height`・`receptions.opp_serve_height`）を消す。既存の記録は変えない。
 
-**アプリを配る（main をマージする）前に流す。** 流す前に配ると、アプリが `height` などの列を読もうとして、**記録の保存・読み込みがすべて失敗する**。
+**アプリを配る（main をマージする）前に流す。** 流す前に配ると、アプリが `height`・`opp_serve_from_x` などの列を読もうとして、**記録の保存・読み込みがすべて失敗する**。
 
 流したあと、`tests/rls_check_opp_attacks.sql` を貼って「Run」を押し、`T-48 OK` と出ることを確かめる（この SQL の確認も入っている。最後に rollback する）。
 

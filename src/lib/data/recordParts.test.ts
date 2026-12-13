@@ -20,8 +20,8 @@ const waitingServe: ReceptionRecord = {
   receiverId: null,
   oppServerId: 'o4',
   oppServeType: 'jump',
+  oppServeFromX: null,
   oppServeSpeed: null,
-  oppServeHeight: null,
   atX: null,
   atY: null,
   result: 'in',
@@ -144,9 +144,9 @@ describe('2台で同じ1件に入れる', () => {
     const receive = await device(server)
     await serve.repo.save(waitingServe)
     serve.net.online = false
-    await serve.repo.save({ ...waitingServe, oppServeHeight: 'high' }, 'ball')
+    await serve.repo.save({ ...waitingServe, oppServeFromX: 0.2 }, 'ball')
     await receive.repo.save(received, 'receive')
-    const both = { ...received, oppServeHeight: 'high' }
+    const both = { ...received, oppServeFromX: 0.2 }
     expect(serve.reception()).toEqual(both)
     serve.net.online = true
     await serve.repo.retry()
