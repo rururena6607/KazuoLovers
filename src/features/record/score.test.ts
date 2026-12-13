@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PointRecord, ServeRecord, Side } from '../../contracts/index.ts'
 import {
+  startServingOf,
   autoPoint,
   inRally,
   lastPointOf,
@@ -134,5 +135,20 @@ describe('setPointsOf / matchWinner', () => {
     expect(matchWinner(['us', 'us', 'us', null, null], 5)).toBe('us')
     expect(matchWinner(['us', 'opp', 'us', null, null], 5)).toBeNull()
     expect(matchWinner(['opp', 'opp', null], 3)).toBe('opp')
+  })
+})
+
+describe('startServingOf（同時記録：ほかの端末で切り替えたセットの最初のサーブ権）', () => {
+  const at = (recordedAt: string) => ({ recordedAt })
+  it('記録がなければ null（セットの最初は自チームのまま）', () => {
+    expect(startServingOf([], [])).toBeNull()
+  })
+  it('最初の1本が自チームのサーブなら自チーム、レシーブなら相手', () => {
+    expect(startServingOf([at('2026-12-09T10:00:00Z')], [])).toBe('us')
+    expect(startServingOf([], [at('2026-12-09T10:00:00Z')])).toBe('opp')
+  })
+  it('両方あれば、先に記録した方', () => {
+    expect(startServingOf([at('2026-12-09T10:00:05Z')], [at('2026-12-09T10:00:00Z')])).toBe('opp')
+    expect(startServingOf([at('2026-12-09T10:00:00Z')], [at('2026-12-09T10:00:05Z')])).toBe('us')
   })
 })

@@ -19,6 +19,7 @@ import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
+import { ROLES, canEditScore, loadRole, visiblePanel, saveRole, waitingText, type RecordRole } from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -30,6 +31,7 @@ import {
   matchWinner,
   rallyStateOf,
   setWinnersOf,
+  startServingOf,
   type ServingOverride,
 } from './score.ts'
 import ServePanel from './ServePanel.tsx'
@@ -93,6 +95,15 @@ export default function RecordScreen({
   }
   const [creatingSet, setCreatingSet] = useState(false)
 
+  /** この端末の担当（F-14、T-42）。2〜3台で同じ試合を記録するときに分ける */
+  const [role, setRole] = useState<RecordRole>(() => loadRole())
+  const changeRole = (r: RecordRole) => {
+    setRole(r)
+    saveRole(r)
+    // 付け足しで出していた欄はやめ、サーブ権の側に戻す
+    setView(null)
+  }
+
   const [pending, setPending] = useState(0)
   useEffect(() => repo.subscribePending(setPending), [repo])
 
@@ -155,7 +166,12 @@ export default function RecordScreen({
   const plays: PlayRecord[] = records
     ? [...records.serves, ...records.receptions, ...records.attacks, ...(records.oppAttacks ?? [])]
     : []
-  const state = rallyStateOf(points, override?.setId === set.id ? override : null)
+  // この端末で切り替えていなければ、得点がないうちは最初の1本からサーブ権を決める（ほかの端末で切り替えた分も分かる）
+  const startServing = points.length === 0 ? startServingOf(records?.serves ?? [], records?.receptions ?? []) : null
+  const state = rallyStateOf(
+    points,
+    override?.setId === set.id ? override : startServing ? { serving: startServing, atPoints: 0 } : null,
+  )
   const winners = setWinnersOf(
     ctx.sets.map((s) => recordsOf(s.id)?.points ?? []),
     bestOf,
@@ -181,10 +197,14 @@ export default function RecordScreen({
         : 'dig'
   /** 押したタブを開く。開いているタブを押し直したら閉じる */
   const openRallyTab = (tab: Exclude<RallyTab, null>) => {
-    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: tab === rallyTab ? null : tab })
+    // スパイク係は欄を閉じられない（閉じても攻撃している側の欄が出る）ので、押し直しても開いたままにする
+    const close = tab === rallyTab && role !== 'rally'
+    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: close ? null : tab })
   }
-  const showAttack = rally && rallyTab === 'attack' && !showList
-  const showDig = rally && rallyTab === 'dig' && !showList
+  /** 出す入力欄。担当（role.ts）とラリーの状態から決める */
+  const panel = visiblePanel({ role, showList, rally, rallyTab, turn, shown })
+  const showAttack = panel === 'attack'
+  const showDig = panel === 'dig'
   /** ラリー中の欄（アタック・相手のスパイク）を出しているあいだは、サーブ・レシーブの欄を隠す */
   const showRallyInput = showAttack || showDig
 
@@ -309,6 +329,16 @@ export default function RecordScreen({
               練習モード
             </button>
           )}
+          <label className="record-role">
+            担当
+            <select value={role} onChange={(e) => changeRole(e.target.value as RecordRole)}>
+              {ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </header>
         {saveError && (
           <p className="error" role="alert">
@@ -323,6 +353,7 @@ export default function RecordScreen({
             serving={state.serving === 'us'}
             onPlus={() => plus('us')}
             onMinus={() => minus('us')}
+            locked={!canEditScore(role)}
           />
           <span className="score-sep">-</span>
           <ScoreButton
@@ -331,6 +362,7 @@ export default function RecordScreen({
             serving={state.serving === 'opp'}
             onPlus={() => plus('opp')}
             onMinus={() => minus('opp')}
+            locked={!canEditScore(role)}
           />
         </div>
 
@@ -367,7 +399,7 @@ export default function RecordScreen({
           </button>
         </div>
 
-        {rally && !showList && (
+        {rally && !showList && (role === 'all' || role === 'rally') && (
           <>
             <p className={turn === 'us' ? 'rally-hint' : 'rally-hint is-opp'}>
               {turn === 'us'
@@ -391,18 +423,24 @@ export default function RecordScreen({
               >
                 相手のスパイク
               </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                aria-pressed={rallyTab === 'serve'}
-                onClick={() => openRallyTab('serve')}
-              >
-                {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
-              </button>
+              {role === 'all' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-pressed={rallyTab === 'serve'}
+                  onClick={() => openRallyTab('serve')}
+                >
+                  {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
+                </button>
+              )}
             </div>
           </>
         )}
 
+        {/*
+          直前の1本への付け足し。係の端末でも、サーブ権が移ったあとに自分の1本へ付け足せるように出す
+          （この端末で保存した1本だけが対象なので、サーブ係ならサーブ、レシーブ係ならレシーブだけ）
+        */}
         {!showList &&
           !showRallyInput &&
           (view !== null ? (
@@ -464,7 +502,8 @@ export default function RecordScreen({
             />
           </div>
         )}
-        <div hidden={showList || showRallyInput || shown !== 'us'}>
+        {panel === 'none' && <p className="role-waiting">{waitingText(role)}</p>}
+        <div hidden={panel !== 'serve'}>
           <ServePanel
             key={set.id}
             setId={set.id}
@@ -481,7 +520,7 @@ export default function RecordScreen({
             onColSplitsCommit={commitSplits}
           />
         </div>
-        <div hidden={showList || showRallyInput || shown !== 'opp'}>
+        <div hidden={panel !== 'reception'}>
           <ReceptionPanel
             key={set.id}
             setId={set.id}
