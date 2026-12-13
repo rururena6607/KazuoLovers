@@ -56,6 +56,7 @@ describe('DIG_RESULTS / digGradeOf', () => {
   it('A〜D だけが拾えた評価', () => {
     expect(digGradeOf('C')).toBe('C')
     expect(digGradeOf('killed')).toBeNull()
+    expect(digGradeOf('blocked')).toBeNull()
     expect(digGradeOf('opp_error')).toBeNull()
   })
 })

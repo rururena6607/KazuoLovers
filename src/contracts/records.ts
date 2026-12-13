@@ -88,9 +88,10 @@ export interface AttackRecord {
 
 /**
  * 相手のスパイク1本と、自チームのレシーブ（ディグ）。
- * killed＝拾えず相手の得点、A〜D＝拾えた（サーブレシーブと同じ評価）、opp_error＝相手のアタックミス（自チームの得点）
+ * killed＝拾えず相手の得点、A〜D＝拾えた（サーブレシーブと同じ評価）、
+ * blocked＝自チームのブロックで得点、opp_error＝相手のアタックミス（自チームの得点）
  */
-export type OppAttackResult = 'killed' | Grade | 'opp_error'
+export type OppAttackResult = 'killed' | Grade | 'blocked' | 'opp_error'
 
 export interface OppAttackRecord {
   kind: 'opp_attack'
@@ -98,7 +99,7 @@ export interface OppAttackRecord {
   setId: string
   /** 打った相手選手（opponent_players の id）。任意 */
   hitterId: string | null
-  /** 拾った（触った）自チームの選手（players の id）。killed・opp_error なら null でもよい */
+  /** 拾った（触った）自チームの選手（players の id）。blocked ならブロックした選手。任意 */
   diggerId: string | null
   /** 相手が打った位置（矢印の始点）。相手コート上の座標。任意 */
   fromX: number | null
@@ -123,6 +124,7 @@ export type PointCause =
   | 'blocked' // 自チームの被ブロック
   | 'opp_kill' // 相手のアタック決定（拾えず失点）
   | 'opp_attack_error' // 相手のアタックミス（自チームの得点）
+  | 'opp_blocked' // 相手のアタックを自チームがブロック（自チームの得点。blocked は自チームの被ブロック）
   | 'manual' // 得点の数字をタップ
 
 /** 1点ずつの得点 */
