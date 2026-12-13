@@ -4,10 +4,10 @@
 /** サーブの種類（要件定義書 5 章「サーブの種類」） */
 export type ServeType = 'float' | 'jump_float' | 'jump' | 'other'
 
-/** ボールの速さ（サーブ・アタックの任意項目）。速い・遅いの 2 段階 */
+/** ボールの速さ（サーブ・アタックの任意項目）。サーブは速い・遅い、アタックと相手のスパイクは強打・軟打の 2 段階 */
 export type Speed = 'fast' | 'slow'
 
-/** 高さ（サーブ・アタックの任意項目。F-26）。高い・低いの 2 段階 */
+/** 打点（自チームのアタックの任意項目。F-26）。高い・低いの 2 段階 */
 export type Height = 'high' | 'low'
 
 /** レシーブ評価。A＝優、B＝良、C・D＝失敗（要件定義書 5 章） */
@@ -39,8 +39,6 @@ export interface ServeRecord {
   targetZone: number | null
   /** サーブの速さ。任意。ない（古い記録・入れなかった）ときは null か未設定 */
   speed?: Speed | null
-  /** サーブの高さ。任意 */
-  height?: Height | null
   /** ISO 8601 */
   recordedAt: string
 }
@@ -61,9 +59,10 @@ export interface ReceptionRecord {
   /** 相手サーバー（opponent_players の id）。任意 */
   oppServerId: string | null
   oppServeType: ServeType | null
-  /** 相手のサーブの速さ・高さ。任意 */
+  /** 相手がサーブを打った位置。相手コートのエンドライン上の横位置（記録する側から見て左端 0.0、右端 1.0）。任意 */
+  oppServeFromX?: number | null
+  /** 相手のサーブの速さ。任意 */
   oppServeSpeed?: Speed | null
-  oppServeHeight?: Height | null
   /** 自コートでレシーバーが触った位置。任意 */
   atX: number | null
   atY: number | null
@@ -92,7 +91,7 @@ export interface AttackRecord {
   toY: number | null
   /** アタックの速さ。任意 */
   speed?: Speed | null
-  /** アタックの高さ。任意 */
+  /** アタックの打点。任意 */
   height?: Height | null
   result: AttackResult
   /** サーブレシーブからの攻撃なら、そのレシーブの評価。ラリー中の切り返しなら null */
@@ -159,7 +158,7 @@ export interface PointRecord {
 
 /**
  * 2人で1件を入れる記録（相手のサーブ・相手のスパイク）の、係ごとの項目（F-14、6 章「係の順番」）。
- * ball＝打った側（サーブ係・スパイク係。誰が・種類・速さ・高さ・コース）、
+ * ball＝打った側（サーブ係・スパイク係。誰が・種類・打った位置・速さ・コース）、
  * receive＝受けた側（レシーブ係。受けた選手・受けた位置・結果）
  */
 export type RecordPart = 'ball' | 'receive'
