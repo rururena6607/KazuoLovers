@@ -24,6 +24,7 @@ import {
 import { getSupabase } from './supabaseClient.ts'
 import { startAutoRetry } from './autoRetry.ts'
 import { createIndexedDbPendingStore } from './pendingStore.ts'
+import { createRoleChannels } from './roles.ts'
 
 const ALL_TABLES = Object.values(TABLES)
 
@@ -129,8 +130,9 @@ export function createSupabaseRecordStore(getClient: () => SupabaseClient): Remo
  * アプリで使う RecordRepository。画面はフェイクの代わりにこれを使う。
  * 送信待ちは IndexedDB に残し、未送信があるあいだは自動で送り直す（T-15）
  */
-export const recordRepository: RecordRepository = createRecordRepository(
-  createSupabaseRecordStore(getSupabase),
-  createIndexedDbPendingStore(),
-)
+export const recordRepository: RecordRepository = {
+  ...createRecordRepository(createSupabaseRecordStore(getSupabase), createIndexedDbPendingStore()),
+  // 同時記録の担当を知らせ合う（F-14、T-42。Realtime の Presence）
+  joinRoles: createRoleChannels(getSupabase),
+}
 startAutoRetry(recordRepository)

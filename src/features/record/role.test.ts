@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditScore, loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
+import { canEditScore, conflictText, loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
 
 const base: PanelState = {
   role: 'all',
@@ -87,5 +87,25 @@ describe('canEditScore', () => {
     expect(canEditScore('rally')).toBe(true)
     expect(canEditScore('serve')).toBe(false)
     expect(canEditScore('reception')).toBe(false)
+  })
+})
+
+describe('conflictText（二重記録の注意）', () => {
+  it('ほかの端末がなければ注意しない', () => {
+    expect(conflictText('all', [])).toBeNull()
+    expect(conflictText('serve', [])).toBeNull()
+  })
+
+  it('係がそろっていれば注意しない', () => {
+    expect(conflictText('serve', ['reception', 'rally'])).toBeNull()
+  })
+
+  it('同じ担当の端末がほかにもあれば注意する', () => {
+    expect(conflictText('serve', ['serve', 'rally'])).toContain('「サーブ係」の端末がほかにもあります')
+  })
+
+  it('「すべて」とほかの端末が並んだら注意する', () => {
+    expect(conflictText('all', ['rally', 'rally'])).toContain('（スパイク係）')
+    expect(conflictText('reception', ['all'])).toContain('「すべて」の端末があります')
   })
 })

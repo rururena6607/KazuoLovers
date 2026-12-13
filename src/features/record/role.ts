@@ -78,6 +78,27 @@ export function visiblePanel(s: PanelState): Panel {
   }
 }
 
+const labelOf = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role
+
+/**
+ * 二重記録の注意（F-14「同じ担当の端末が2台あるときは注意を表示」）。others はほかの端末の担当。
+ * 「すべて」はどの係とも同じ1本を記録するので、「すべて」とほかの端末が並んだときも注意する。注意がなければ null
+ */
+export function conflictText(role: RecordRole, others: readonly string[]): string | null {
+  if (others.length === 0) return null
+  if (role === 'all') {
+    const list = [...new Set(others)].map(labelOf).join('・')
+    return `ほかにも記録している端末があります（${list}）。二重に記録しないよう、この端末の担当を選んでください`
+  }
+  if (others.includes('all')) {
+    return 'ほかに「すべて」の端末があります。二重に記録しないよう、その端末の担当を選んでください'
+  }
+  if (others.includes(role)) {
+    return `「${labelOf(role)}」の端末がほかにもあります。二重に記録しないよう、どちらかの担当を変えてください`
+  }
+  return null
+}
+
 /** 自分の番でないときに出す案内 */
 export function waitingText(role: RecordRole): string {
   switch (role) {
