@@ -64,6 +64,65 @@
   fill: var(--ink);
 }
 
+/*
+ * ポジションごとの駒の色（監督の要望）。セッター＝黄、リベロ＝赤、センター＝紫、エース＝白、ライト＝青。
+ * 床の色に関係なく見えるよう、どれも黒っぽい実線で縁どる（相手の駒は点線なので、白いエースとも見分けられる）
+ */
+:root {
+  --pos-setter: #facc15;
+  --pos-libero: #dc2626;
+  --pos-middle: #7c3aed;
+  --pos-ace: #ffffff;
+  --pos-right: #2563eb;
+  --pos-edge: #1f2937;
+}
+.board-piece:is(.is-setter, .is-libero, .is-middle, .is-ace, .is-right) circle {
+  stroke: var(--pos-edge);
+  stroke-width: 1;
+}
+.board-piece.is-setter circle { fill: var(--pos-setter); }
+.board-piece.is-libero circle { fill: var(--pos-libero); }
+.board-piece.is-middle circle { fill: var(--pos-middle); }
+.board-piece.is-ace circle { fill: var(--pos-ace); }
+.board-piece.is-right circle { fill: var(--pos-right); }
+/* 明るい色の駒は黒い字、濃い色の駒は白い字 */
+.board-piece.is-setter text,
+.board-piece.is-ace text {
+  fill: #111827;
+}
+.board-piece.is-libero text,
+.board-piece.is-middle text,
+.board-piece.is-right text {
+  fill: #ffffff;
+}
+
+.board-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.board-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.board-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--pos-edge);
+  border-radius: 50%;
+}
+.board-swatch.is-setter { background: var(--pos-setter); }
+.board-swatch.is-libero { background: var(--pos-libero); }
+.board-swatch.is-middle { background: var(--pos-middle); }
+.board-swatch.is-ace { background: var(--pos-ace); }
+.board-swatch.is-right { background: var(--pos-right); }
+
 /* 矢印とエリア。色だけに頼らず、守る範囲は点線・打つ範囲は実線で見分ける */
 .board-arrow {
   stroke: var(--ink);
