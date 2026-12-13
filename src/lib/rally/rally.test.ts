@@ -216,4 +216,8 @@ describe('pointFor：相手のスパイク（opp_attack）', () => {
   it('拾えた（A〜D）：ラリーが続くので null', () => {
     for (const g of ['A', 'B', 'C', 'D'] as const) expect(pointFor(oppAttack(g))).toBeNull()
   })
+
+  it('レシーブ待ち（in）：結果が決まるまで得点は入らないので null', () => {
+    expect(pointFor(oppAttack('in'))).toBeNull()
+  })
 })

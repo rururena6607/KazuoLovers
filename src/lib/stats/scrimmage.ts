@@ -39,6 +39,8 @@ export function bTeamServes(
   for (const r of receptions) {
     const serverId = r.oppServerId === null ? undefined : members.get(r.oppServerId)
     if (serverId === undefined) continue
+    // レシーブ待ちは結果がまだ分からないので、打数に入れない（5 章「レシーブ待ちの記録」）
+    if (r.result === 'in') continue
     if (options.knownTypeOnly === true && r.oppServeType === null) continue
     out.push({
       kind: 'serve',
@@ -86,7 +88,7 @@ export function bTeamReceptions(serves: readonly ServeRecord[], members: OppPlay
 }
 
 /** 相手のスパイクの結果を、Bチームのアタックの結果に読み替える（拾えず＝決定、A〜D＝継続、相手ミス＝ミス、ブロック＝被ブロック） */
-function bAttackResult(result: OppAttackRecord['result']): AttackRecord['result'] {
+function bAttackResult(result: Exclude<OppAttackRecord['result'], 'in'>): AttackRecord['result'] {
   if (result === 'killed') return 'kill'
   if (result === 'opp_error') return 'error'
   if (result === 'blocked') return 'blocked'
@@ -98,7 +100,7 @@ export function bTeamAttacks(opp: readonly OppAttackRecord[], members: OppPlayer
   const out: AttackRecord[] = []
   for (const o of opp) {
     const attackerId = o.hitterId === null ? undefined : members.get(o.hitterId)
-    if (attackerId === undefined) continue
+    if (attackerId === undefined || o.result === 'in') continue
     out.push({
       kind: 'attack',
       clientId: `${o.clientId}:b`,
