@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachToReception,
+  buildOppServe,
   buildReception,
+  completeReception,
   emptyReceptionDraft,
   type ReceptionDraft,
 } from './reception.ts'
@@ -12,7 +14,44 @@ const draft: ReceptionDraft = {
   at: { x: 0.5, y: 0.8 },
   oppServerId: 'o9',
   oppServeType: 'jump_float',
+  oppServeSpeed: 'fast',
+  oppServeHeight: 'low',
 }
+
+describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
+  const waiting = buildOppServe(draft, 'in', ids)
+
+  it('サーブ係の「入った」は、打った側の項目だけを入れたレシーブ待ちになる', () => {
+    expect(waiting).toMatchObject({
+      result: 'in',
+      receiverId: null,
+      atX: null,
+      atY: null,
+      oppServerId: 'o9',
+      oppServeType: 'jump_float',
+      oppServeSpeed: 'fast',
+      oppServeHeight: 'low',
+    })
+    expect(buildOppServe(draft, 'opp_miss', ids).result).toBe('opp_miss')
+  })
+
+  it('レシーブ係の結果を足しても、打った側の項目と clientId・時刻は変わらない', () => {
+    const own = { ...emptyReceptionDraft(), receiverId: 'p3', at: { x: 0.1, y: 0.2 } }
+    expect(completeReception(waiting, own, 'B')).toEqual({ ...waiting, receiverId: 'p3', atX: 0.1, atY: 0.2, result: 'B' })
+  })
+
+  it('受けた選手がいなければ足さない（テーブルの制約）', () => {
+    expect(completeReception(waiting, emptyReceptionDraft(), 'ace')).toBeNull()
+  })
+
+  it('相手のサーブの速さ・高さを、あとから付け足せる', () => {
+    expect(attachToReception(waiting, { oppServeSpeed: 'slow', oppServeHeight: null })).toMatchObject({
+      oppServeSpeed: 'slow',
+      oppServeHeight: null,
+      oppServerId: 'o9',
+    })
+  })
+})
 
 describe('buildReception', () => {
   it('A〜D は受けた選手がいないと作らない', () => {

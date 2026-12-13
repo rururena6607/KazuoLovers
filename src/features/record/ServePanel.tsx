@@ -145,7 +145,12 @@ export default function ServePanel({
         }}
       />
       <EndlinePicker x={draft.fromX} onChange={(x) => update({ fromX: x })} />
-      <SpeedPicker value={draft.speed} onChange={(speed) => update({ speed })} />
+      <SpeedPicker
+        value={draft.speed}
+        onChange={(speed) => update({ speed })}
+        height={draft.height}
+        onHeightChange={(height) => update({ height })}
+      />
 
       {pickingMiss ? (
         <div className="row results" role="group" aria-label="ミスの種類">

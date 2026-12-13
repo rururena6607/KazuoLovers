@@ -1,11 +1,25 @@
 // 保存した記録を、RecordRepository の通知を待たずに画面へ出すための重ね合わせ。
 // 通知が遅れる（本物の repo は IndexedDB・通信を挟む）ときや、
 // 電波がなくて送信待ちの記録が通知に含まれないときも、得点や「直前の1本」がずれないようにする。
-import type { AnyRecord, SetRecords } from '../../contracts/index.ts'
+import type { AnyRecord, RecordPart, SetRecords } from '../../contracts/index.ts'
+import { mergeSave } from '../../lib/data/recordParts.ts'
 import { byRecordedAt } from './score.ts'
 
 /** clientId → 端末で保存した記録（null は消した記録） */
 export type LocalChanges = ReadonlyMap<string, AnyRecord | null>
+
+/** clientId → 係の項目だけの保存なら、その係（F-14）。ほかの係の項目は通知された記録のものを使う */
+export type LocalParts = ReadonlyMap<string, RecordPart>
+
+const NO_PARTS: LocalParts = new Map()
+
+const recordsOf = (sets: readonly SetRecords[]): Map<string, AnyRecord> => {
+  const found = new Map<string, AnyRecord>()
+  for (const s of sets) {
+    for (const r of [...s.serves, ...s.receptions, ...s.attacks, ...(s.oppAttacks ?? []), ...s.points]) found.set(r.clientId, r)
+  }
+  return found
+}
 
 const listOf = (s: SetRecords, rec: AnyRecord): AnyRecord[] => {
   switch (rec.kind) {
@@ -24,8 +38,13 @@ const listOf = (s: SetRecords, rec: AnyRecord): AnyRecord[] => {
 }
 
 /** 通知された記録に、端末での保存・削除を重ねる。各配列は時刻順 */
-export function overlay(remote: readonly SetRecords[], local: LocalChanges): SetRecords[] {
+export function overlay(
+  remote: readonly SetRecords[],
+  local: LocalChanges,
+  parts: LocalParts = NO_PARTS,
+): SetRecords[] {
   if (local.size === 0) return [...remote]
+  const there = recordsOf(remote)
   const bySet = new Map<string, SetRecords>()
   for (const s of remote) {
     bySet.set(s.setId, {
@@ -37,8 +56,13 @@ export function overlay(remote: readonly SetRecords[], local: LocalChanges): Set
       points: s.points.filter((r) => !local.has(r.clientId)),
     })
   }
-  for (const rec of local.values()) {
-    if (!rec) continue
+  for (const saved of local.values()) {
+    if (!saved) continue
+    const base = there.get(saved.clientId)
+    const part = parts.get(saved.clientId)
+    // 係の項目だけの保存で、元の記録がない（ほかの端末で消された）なら出さない
+    if (part && !base) continue
+    const rec = base ? mergeSave(base, saved, part) : saved
     let s = bySet.get(rec.setId)
     if (!s) {
       s = { setId: rec.setId, serves: [], receptions: [], attacks: [], oppAttacks: [], points: [] }
@@ -60,16 +84,22 @@ export function overlay(remote: readonly SetRecords[], local: LocalChanges): Set
 const sameRecord = (a: AnyRecord, b: AnyRecord): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /** 通知に反映された変更を外す（保存した記録が届いた・消した記録がなくなった） */
-export function prune(local: LocalChanges, remote: readonly SetRecords[]): LocalChanges {
+export function prune(
+  local: LocalChanges,
+  remote: readonly SetRecords[],
+  parts: LocalParts = NO_PARTS,
+): LocalChanges {
   if (local.size === 0) return local
-  const found = new Map<string, AnyRecord>()
-  for (const s of remote) {
-    for (const r of [...s.serves, ...s.receptions, ...s.attacks, ...(s.oppAttacks ?? []), ...s.points]) found.set(r.clientId, r)
-  }
+  const found = recordsOf(remote)
   const next = new Map(local)
   for (const [id, rec] of local) {
     const there = found.get(id)
-    if (rec === null ? there === undefined : there !== undefined && sameRecord(there, rec)) {
+    const part = parts.get(id)
+    const reflected =
+      rec === null || (part && !there)
+        ? there === undefined
+        : there !== undefined && sameRecord(there, mergeSave(there, rec, part))
+    if (reflected) {
       next.delete(id)
     }
   }

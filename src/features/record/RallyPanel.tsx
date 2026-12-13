@@ -91,7 +91,12 @@ export default function RallyPanel({ setId, players, prevReception, onSave, colS
         </button>
       </div>
 
-      <SpeedPicker value={draft.speed} onChange={(speed) => update({ speed })} />
+      <SpeedPicker
+        value={draft.speed}
+        onChange={(speed) => update({ speed })}
+        height={draft.height}
+        onHeightChange={(height) => update({ height })}
+      />
 
       <p className="court-hint">矢印（任意）：自コートで打った位置、相手コートで打った方向をタップ</p>
       <FullCourt

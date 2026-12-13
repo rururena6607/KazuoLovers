@@ -22,6 +22,49 @@ const setOf = (points: PointRecord[]): SetRecords => ({
   points,
 })
 
+const oppAttack = (id: string, sec: number): OppAttackRecord => ({
+  kind: 'opp_attack',
+  clientId: id,
+  setId: 's1',
+  hitterId: null,
+  diggerId: null,
+  fromX: null,
+  fromY: null,
+  toX: null,
+  toY: null,
+  speed: null,
+  result: 'A',
+  recordedAt: `2026-10-29T10:00:${String(sec).padStart(2, '0')}.000Z`,
+})
+const withOpp = (oppAttacks: OppAttackRecord[]): SetRecords => ({ ...setOf([]), oppAttacks })
+
+describe('係の項目だけの保存（F-14）', () => {
+  const waiting = { ...oppAttack('o1', 1), result: 'in' as const, diggerId: null }
+  const done = { ...waiting, diggerId: 'p1', result: 'B' as const }
+
+  it('ほかの係の項目は、通知された新しいほうを出す', () => {
+    const local = new Map([['o1', { ...waiting, speed: 'fast' as const }]])
+    const parts = new Map([['o1', 'ball' as const]])
+    expect(overlay([withOpp([done])], local, parts)[0]!.oppAttacks).toEqual([{ ...done, speed: 'fast' }])
+    // 自分の項目が届いたら外す。届くまでは残す
+    expect(prune(local, [withOpp([done])], parts).size).toBe(1)
+    expect(prune(local, [withOpp([{ ...done, speed: 'fast' }])], parts).size).toBe(0)
+  })
+
+  it('この端末で作ったレシーブ待ちは、結果が届いたら結果を出して外す', () => {
+    const local = new Map([['o1', waiting]])
+    expect(overlay([withOpp([done])], local)[0]!.oppAttacks).toEqual([done])
+    expect(prune(local, [withOpp([done])]).size).toBe(0)
+  })
+
+  it('ほかの端末で消された1本は、係の項目を足しても出さない', () => {
+    const local = new Map([['o1', done]])
+    const parts = new Map([['o1', 'receive' as const]])
+    expect(overlay([withOpp([])], local, parts)[0]!.oppAttacks).toEqual([])
+    expect(prune(local, [withOpp([])], parts).size).toBe(0)
+  })
+})
+
 describe('overlay', () => {
   it('端末で保存した記録を、通知を待たずに時刻順に入れる', () => {
     const a = point('a', 'us', 1)
@@ -62,22 +105,6 @@ describe('prune', () => {
 })
 
 describe('相手のスパイク（opp_attack）', () => {
-  const oppAttack = (id: string, sec: number): OppAttackRecord => ({
-    kind: 'opp_attack',
-    clientId: id,
-    setId: 's1',
-    hitterId: null,
-    diggerId: null,
-    fromX: null,
-    fromY: null,
-    toX: null,
-    toY: null,
-    speed: null,
-    result: 'A',
-    recordedAt: `2026-10-29T10:00:${String(sec).padStart(2, '0')}.000Z`,
-  })
-  const withOpp = (oppAttacks: OppAttackRecord[]): SetRecords => ({ ...setOf([]), oppAttacks })
-
   it('通知にある相手のスパイクは、無関係な変更を重ねても消えない', () => {
     const out = overlay([withOpp([oppAttack('o1', 1)])], new Map([['x', null]]))
     expect(out[0]!.oppAttacks?.map((r) => r.clientId)).toEqual(['o1'])

@@ -3,6 +3,7 @@ import type {
   AttackResult,
   AttackType,
   Grade,
+  Height,
   MissType,
   ServeType,
   Speed,
@@ -45,6 +46,12 @@ export const ATTACK_RESULTS: readonly { value: AttackResult; label: string }[] =
 
 /** 「7 渡辺」の形（要件定義書 6 章「選手は背番号と名前」） */
 export const playerLabel = (p: { number: number; name: string }): string => `${p.number} ${p.name}`
+
+/** 高さ（F-26）。自チームのサーブ・アタックと相手のサーブで同じ2段階 */
+export const HEIGHTS: readonly { value: Height; label: string }[] = [
+  { value: 'high', label: '高い' },
+  { value: 'low', label: '低い' },
+]
 
 /** 速さ（F-26）。サーブ・アタック・相手のスパイクで同じ2段階 */
 export const SPEEDS: readonly { value: Speed; label: string }[] = [
