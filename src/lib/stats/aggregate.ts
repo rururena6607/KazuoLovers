@@ -112,10 +112,6 @@ export const serveStatsByType = (serves: readonly ServeRecord[]): Map<ServeType,
 export const serveStatsBySpeed = (serves: readonly ServeRecord[]): Map<Speed, ServeStats> =>
   inOrder(mapValues(groupBy(serves, (s) => s.speed ?? null), serveStatsOf), SPEED_ORDER)
 
-/** 高さ別（F-26）。数え方は速さ別と同じで、高い・低いの順に返す */
-export const serveStatsByHeight = (serves: readonly ServeRecord[]): Map<Height, ServeStats> =>
-  inOrder(mapValues(groupBy(serves, (s) => s.height ?? null), serveStatsOf), HEIGHT_ORDER)
-
 /** 打つ位置別。エンドライン上の位置を自コート奥のゾーン（ZONES.own.back の順）に分ける。位置なしは入れない */
 export const serveStatsByFromZone = (
   serves: readonly ServeRecord[],
@@ -174,11 +170,15 @@ export const receptionStatsByOppServeSpeed = (
 ): Map<Speed, ReceptionStats> =>
   inOrder(mapValues(groupBy(receptions, (r) => r.oppServeSpeed ?? null), receptionStatsOf), SPEED_ORDER)
 
-/** 相手のサーブの高さ別（F-26）。高い・低いの順に返す */
-export const receptionStatsByOppServeHeight = (
+/**
+ * 相手のサーブの打った位置別（F-26）。相手コートのエンドライン上の位置を、相手コート奥のゾーン（ZONES.opponent.back の順）に
+ * 3 等分で分ける（F-24 の列の境目は使わない）。位置なしは入れない
+ */
+export const receptionStatsByOppServeFromZone = (
   receptions: readonly ReceptionRecord[],
-): Map<Height, ReceptionStats> =>
-  inOrder(mapValues(groupBy(receptions, (r) => r.oppServeHeight ?? null), receptionStatsOf), HEIGHT_ORDER)
+  zoneOf: ZoneOf,
+): Map<number, ReceptionStats> =>
+  fixedKeys(receptions, ZONES.opponent.back, (r) => zoneOf('opponent', r.oppServeFromX ?? null, 1), receptionStatsOf)
 
 /** 受けた位置別（自コート）。崩されやすい位置を見る */
 export const receptionStatsByZone = (
@@ -199,7 +199,7 @@ export const attackStatsByType = (attacks: readonly AttackRecord[]): Map<AttackT
 export const attackStatsBySpeed = (attacks: readonly AttackRecord[]): Map<Speed, AttackStats> =>
   inOrder(mapValues(groupBy(attacks, (a) => a.speed ?? null), attackStatsOf), SPEED_ORDER)
 
-/** 高さ別（F-26）。数え方は速さ別と同じで、高い・低いの順に返す */
+/** 打点別（F-26）。数え方は速さ別と同じで、高い・低いの順に返す */
 export const attackStatsByHeight = (attacks: readonly AttackRecord[]): Map<Height, AttackStats> =>
   inOrder(mapValues(groupBy(attacks, (a) => a.height ?? null), attackStatsOf), HEIGHT_ORDER)
 

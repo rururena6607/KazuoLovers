@@ -32,13 +32,13 @@ import {
   practiceStatsByTargetZone,
   practiceStatsOf,
   receptionPositionShare,
-  receptionStatsByOppServeHeight,
+  receptionStatsByOppServeFromZone,
   receptionStatsByOppServeSpeed,
   receptionStatsByPlayer,
   receptionStatsByZone,
   receptionStatsOf,
   serveLandingShare,
-  serveStatsByHeight,
+  serveStatsByFromZone,
   serveStatsByLandingZone,
   serveStatsByPlayer,
   serveStatsBySpeed,
@@ -344,8 +344,12 @@ export function serveTypeTable(sets: readonly SetRecords[]): Table {
   }
 }
 
+/** サーブの速さ（F-26） */
 export const SPEED_LABELS: Record<Speed, string> = { fast: '速い', slow: '遅い' }
+/** アタックの速さ（F-26。監督の言い方に合わせる） */
+export const SPIKE_SPEED_LABELS: Record<Speed, string> = { fast: '強打', slow: '軟打' }
 
+/** アタックの打点（F-26） */
 export const HEIGHT_LABELS: Record<Height, string> = { high: '高い', low: '低い' }
 
 /** 区分ごとの表。記録のある区分だけを並べ、1 つもなければ null */
@@ -364,7 +368,7 @@ const received = <K,>(by: Map<K, ReceptionStats>): Map<K, ReceptionStats> =>
   new Map([...by].filter(([, s]) => s.receptions > 0))
 
 /**
- * 速さ別の表（F-26）。全体指標と同じ式で出す（5 章「速さ別・高さ別の成績」）。レシーブは相手のサーブの速さ別。
+ * 速さ別の表（F-26）。全体指標と同じ式で出す（5 章「速さ別・打点別・打った位置別の成績」）。レシーブは相手のサーブの速さ別。
  * 速さを入れなかった本数は、どちらにも入れない。速さを入れた記録がなければ null
  */
 export function speedTable(tab: Tab, sets: readonly SetRecords[]): Table | null {
@@ -372,28 +376,65 @@ export function speedTable(tab: Tab, sets: readonly SetRecords[]): Table | null 
     case 'serve':
       return splitTable(SERVE_COLUMNS, serveStatsBySpeed(flat.serves(sets)), SPEED_LABELS, serveCells)
     case 'attack':
-      return splitTable(ATTACK_COLUMNS, attackStatsBySpeed(flat.attacks(sets)), SPEED_LABELS, attackCells)
+      return splitTable(ATTACK_COLUMNS, attackStatsBySpeed(flat.attacks(sets)), SPIKE_SPEED_LABELS, attackCells)
     case 'reception':
       return splitTable(RECEPTION_COLUMNS, received(receptionStatsByOppServeSpeed(flat.receptions(sets))), SPEED_LABELS, receptionCells)
   }
 }
 
-/** 高さ別の表（F-26）。数え方は速さ別と同じ */
-export function heightTable(tab: Tab, sets: readonly SetRecords[]): Table | null {
-  switch (tab) {
-    case 'serve':
-      return splitTable(SERVE_COLUMNS, serveStatsByHeight(flat.serves(sets)), HEIGHT_LABELS, serveCells)
-    case 'attack':
-      return splitTable(ATTACK_COLUMNS, attackStatsByHeight(flat.attacks(sets)), HEIGHT_LABELS, attackCells)
-    case 'reception':
-      return splitTable(RECEPTION_COLUMNS, received(receptionStatsByOppServeHeight(flat.receptions(sets))), HEIGHT_LABELS, receptionCells)
-  }
+/** アタックの打点別の表（F-26）。数え方は速さ別と同じ */
+export const heightTable = (sets: readonly SetRecords[]): Table | null =>
+  splitTable(ATTACK_COLUMNS, attackStatsByHeight(flat.attacks(sets)), HEIGHT_LABELS, attackCells)
+
+/** 打った位置のゾーンの名前 */
+export const zoneName = (zone: number): string => `ゾーン${zone}`
+
+/** ゾーンごとの表。本数のあるゾーンだけを並べ、1 つもなければ null */
+function zoneTable<S>(columns: string[], by: Map<number, S>, countOf: (s: S) => number, cellsOf: (s: S) => Cells): Table | null {
+  const rows: TableRow[] = [...by]
+    .filter(([, s]) => countOf(s) > 0)
+    .map(([zone, s]) => ({ id: String(zone), label: zoneName(zone), cells: cellsOf(s).cells }))
+  return rows.length === 0 ? null : { columns, rows }
+}
+
+/**
+ * サーブを打った位置別の表（F-11、F-26）。レシーブは相手のサーブの打った位置別。式は全体指標と同じ。
+ * 位置を入れなかった本数は入れない。位置のある記録がなければ null
+ */
+export const serveFromTable = (tab: 'serve' | 'reception', sets: readonly SetRecords[]): Table | null =>
+  tab === 'serve'
+    ? zoneTable(SERVE_COLUMNS, serveStatsByFromZone(flat.serves(sets), zoneOf), (s) => s.attempts, serveCells)
+    : zoneTable(
+        RECEPTION_COLUMNS,
+        receptionStatsByOppServeFromZone(flat.receptions(sets), zoneOf),
+        (s) => s.receptions,
+        receptionCells,
+      )
+
+/**
+ * サーブを打った位置のゾーンで絞る（F-11。どの位置からどの方向に打ったかを見る）。null は絞らない。
+ * ヒートマップ・コース割合・散布図に渡す（全体指標と表は絞らない）。ゾーンの分け方は serveFromTable と同じ
+ */
+export function filterByServeFrom(
+  tab: Tab,
+  sets: readonly SetRecords[],
+  zone: number | null,
+): SetRecords[] {
+  if (zone === null || tab === 'attack') return [...sets]
+  return sets.map((s) =>
+    tab === 'serve'
+      ? { ...s, serves: s.serves.filter((r) => zoneOf('own', r.fromX, 1) === zone) }
+      : { ...s, receptions: s.receptions.filter((r) => zoneOf('opponent', r.oppServeFromX ?? null, 1) === zone) },
+  )
 }
 
 /** 速さ別の表の注。速さは任意項目なので、入れなかった本数は含まれない */
 export const SPEED_NOTE = '速さ別は、速さを入力した本数だけで集計しています（入力していない本数は含めません）。'
-/** 高さ別の表の注 */
-export const HEIGHT_NOTE = '高さ別は、高さを入力した本数だけで集計しています（入力していない本数は含めません）。'
+/** 打点別の表の注 */
+export const HEIGHT_NOTE = '打点別は、打点を入力した本数だけで集計しています（入力していない本数は含めません）。'
+/** 打った位置別の表の注。ゾーンは打った側から見た番号（5 章） */
+export const SERVE_FROM_NOTE =
+  '打った位置別は、位置を入力した本数だけで集計しています。ゾーンは打った側から見た番号です（5＝左、6＝中央、1＝右）。'
 
 // ---- 選手での絞り込みと着弾点の散布図（F-22、T-26） ----
 
