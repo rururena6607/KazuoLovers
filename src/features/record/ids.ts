@@ -14,8 +14,24 @@ export function newClientId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** 開いている試合の、いちばん新しい記録の時刻（ほかの端末の記録も含む）。なければ null */
+let latestRecordedAt: string | null = null
+
+export const noteLatestRecordedAt = (recordedAt: string | null): void => {
+  latestRecordedAt = recordedAt
+}
+
+/**
+ * 新しい1本の時刻。端末どうしの時計が少しずれていても、見えている記録よりあとの時刻にする。
+ * 係に分かれた記録（F-14）は、前の係の1本との順番で次の画面を決めるので、順番が逆になると流れが止まる
+ */
+export function recordedAtAfter(now: Date, latest: string | null): string {
+  const after = latest === null ? now.getTime() : Math.max(now.getTime(), new Date(latest).getTime() + 1)
+  return new Date(after).toISOString()
+}
+
 /** 新しい1本の clientId と記録した時刻 */
 export const newIds = (): { clientId: string; recordedAt: string } => ({
   clientId: newClientId(),
-  recordedAt: new Date().toISOString(),
+  recordedAt: recordedAtAfter(new Date(), latestRecordedAt),
 })

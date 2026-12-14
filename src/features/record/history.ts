@@ -14,6 +14,9 @@ import { ATTACK_RESULTS, MISS_TYPES } from './labels.ts'
 import { gradeOf } from './reception.ts'
 import { byRecordedAt } from './score.ts'
 
+/** レシーブ待ち（F-14）の表示 */
+const WAITING_LABEL = 'レシーブ待ち'
+
 /** 一覧の1行：サーブ・レシーブ・アタックと、手動の得点（数字のタップ） */
 export type Entry = PlayRecord | PointRecord
 
@@ -105,6 +108,7 @@ export function describeEntry(
     }
     case 'reception': {
       if (entry.result === 'opp_miss') return join(opp(entry.oppServerId), '相手ミス')
+      if (entry.result === 'in') return join(opp(entry.oppServerId), '相手サーブ', WAITING_LABEL)
       const zone = zoneOf('own', entry.atX, entry.atY)
       const server = opp(entry.oppServerId)
       const receiver = own(entry.receiverId) ?? '?'
@@ -120,7 +124,8 @@ export function describeEntry(
     case 'opp_attack': {
       const hitter = opp(entry.hitterId)
       const digger = own(entry.diggerId)
-      const label = DIG_RESULTS.find((r) => r.value === entry.result)?.label ?? null
+      const label =
+        entry.result === 'in' ? WAITING_LABEL : (DIG_RESULTS.find((r) => r.value === entry.result)?.label ?? null)
       return join(hitter ? `${hitter} → 相手スパイク` : '相手スパイク', digger, label)
     }
     case 'point':

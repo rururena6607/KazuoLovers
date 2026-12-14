@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { canEditScore, conflictText, loadRole, saveRole, visiblePanel, type PanelState } from './role.ts'
+import {
+  canEditScore,
+  conflictText,
+  earlyPanelOf,
+  loadRole,
+  saveRole,
+  visiblePanel,
+  waitingText,
+  type PanelState,
+} from './role.ts'
 
 const base: PanelState = {
   role: 'all',
@@ -8,6 +17,10 @@ const base: PanelState = {
   rallyTab: null,
   turn: 'us',
   shown: 'us',
+  waiting: null,
+  tabChosen: false,
+  early: false,
+  attaching: false,
 }
 
 describe('visiblePanel', () => {
@@ -27,18 +40,46 @@ describe('visiblePanel', () => {
     }
   })
 
-  it('サーブ係：自チームのサーブのときだけ。ラリー中も次のサーブのために出す', () => {
+  it('サーブ係：サーブ権の側のサーブ欄（自チームと相手）。ラリー中も次のサーブのために出す', () => {
     const s = { ...base, role: 'serve' as const }
     expect(visiblePanel(s)).toBe('serve')
     expect(visiblePanel({ ...s, rally: true, rallyTab: 'dig', turn: 'opp' })).toBe('serve')
-    expect(visiblePanel({ ...s, shown: 'opp' })).toBe('none')
+    expect(visiblePanel({ ...s, shown: 'opp' })).toBe('oppServe')
   })
 
-  it('レシーブ係：相手のサーブのときだけ', () => {
+  it('レシーブ係：前の係の「入った」のあとに、サーブかスパイクの結果の欄が出る', () => {
     const s = { ...base, role: 'reception' as const }
     expect(visiblePanel(s)).toBe('none')
+    expect(visiblePanel({ ...s, shown: 'opp' })).toBe('none')
+    expect(visiblePanel({ ...s, shown: 'opp', rally: true, waiting: 'reception' })).toBe('reception')
+    expect(visiblePanel({ ...s, rally: true, waiting: 'opp_attack' })).toBe('digResult')
+  })
+
+  it('レシーブ係：「先に記録する」を押したら、受ける番の欄を待たずに出す', () => {
+    const s = { ...base, role: 'reception' as const, early: true }
     expect(visiblePanel({ ...s, shown: 'opp' })).toBe('reception')
-    expect(visiblePanel({ ...s, shown: 'opp', rally: true, rallyTab: 'attack' })).toBe('reception')
+    expect(visiblePanel({ ...s, rally: true, turn: 'opp' })).toBe('digResult')
+    // 受ける番でなければ出せない（自チームのサーブの前、自チームの攻撃中）
+    expect(earlyPanelOf(s)).toBeNull()
+    expect(earlyPanelOf({ ...s, rally: true, turn: 'us', shown: 'opp' })).toBeNull()
+    expect(visiblePanel(s)).toBe('none')
+  })
+
+  it('スパイク係：サーブの結果を待つあいだは案内、スパイクの結果を待つあいだはコースの欄のまま', () => {
+    const s = { ...base, role: 'rally' as const, rally: true, rallyTab: 'attack' as const }
+    expect(visiblePanel({ ...s, waiting: 'reception' })).toBe('none')
+    expect(visiblePanel({ ...s, waiting: 'opp_attack' })).toBe('dig')
+    // レシーブ係が遅れたら、タブを押してアタックを先に記録できる
+    expect(visiblePanel({ ...s, waiting: 'opp_attack', tabChosen: true })).toBe('attack')
+    // 先に記録された1本にコースを足すとき（得点が入ってラリーが終わったあとも）
+    expect(visiblePanel({ ...s, rally: false, attaching: true })).toBe('dig')
+  })
+
+  it('すべて：ほかの端末が作ったレシーブ待ちがあれば、結果の欄を出す', () => {
+    const s = { ...base, rally: true, rallyTab: 'attack' as const }
+    expect(visiblePanel({ ...s, waiting: 'reception' })).toBe('reception')
+    expect(visiblePanel({ ...s, waiting: 'opp_attack' })).toBe('digResult')
+    expect(visiblePanel({ ...s, waiting: 'opp_attack', tabChosen: true })).toBe('attack')
   })
 
   it('スパイク係：ラリー中だけ、攻撃している側の欄', () => {
@@ -50,6 +91,14 @@ describe('visiblePanel', () => {
     expect(visiblePanel({ ...s, rally: true, turn: 'us', rallyTab: 'dig' })).toBe('dig')
     // 付け足しのタブは係の端末にはないので、攻撃している側に戻す
     expect(visiblePanel({ ...s, rally: true, turn: 'opp', rallyTab: 'serve' })).toBe('dig')
+  })
+})
+
+describe('waitingText', () => {
+  it('だれの入力を待っているかを出す', () => {
+    expect(waitingText('reception', { ...base, shown: 'opp' })).toContain('サーブ係が「入った」を押すと')
+    expect(waitingText('reception', { ...base, rally: true, turn: 'opp' })).toContain('スパイク係が「入った」を押すと')
+    expect(waitingText('rally', { ...base, rally: true, waiting: 'reception' })).toContain('レシーブ係の結果を待っています')
   })
 })
 

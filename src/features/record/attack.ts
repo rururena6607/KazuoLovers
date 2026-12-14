@@ -4,6 +4,7 @@ import type {
   AttackResult,
   AttackType,
   Grade,
+  Height,
   PlayRecord,
   Speed,
 } from '../../contracts/index.ts'
@@ -11,7 +12,7 @@ import type { CourtSide } from '../../lib/court/index.ts'
 import { toggle } from './labels.ts'
 import { gradeOf } from './reception.ts'
 
-/** 結果ボタンを押す前の入力。攻撃の種類・バックアタック・打った位置と方向・速さは任意 */
+/** 結果ボタンを押す前の入力。攻撃の種類・バックアタック・打った位置と方向・速さ・打点は任意 */
 export interface AttackDraft {
   attackerId: string | null
   attackType: AttackType | null
@@ -22,6 +23,7 @@ export interface AttackDraft {
   /** 打った方向（矢印の終点。相手コート） */
   to: { x: number; y: number } | null
   speed: Speed | null
+  height: Height | null
 }
 
 export const emptyAttackDraft = (): AttackDraft => ({
@@ -31,6 +33,7 @@ export const emptyAttackDraft = (): AttackDraft => ({
   from: null,
   to: null,
   speed: null,
+  height: null,
 })
 
 /**
@@ -82,6 +85,7 @@ export function buildAttack(
     toX: draft.to?.x ?? null,
     toY: draft.to?.y ?? null,
     speed: draft.speed,
+    height: draft.height,
     result,
     prevReception,
     recordedAt: ids.recordedAt,
