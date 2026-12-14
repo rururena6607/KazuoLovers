@@ -44,6 +44,8 @@ export const pointFor: PointFor = (rec) => {
         case 'B':
         case 'C':
         case 'D':
+        case 'in':
+        // レシーブ待ち（6 章「係の順番」）：結果が決まるまで得点は入らない
           return null
         default:
           return unreachable(result)
@@ -77,6 +79,8 @@ export const pointFor: PointFor = (rec) => {
         case 'B':
         case 'C':
         case 'D':
+        case 'in':
+        // レシーブ待ち（6 章「係の順番」）：結果が決まるまで得点は入らない
           return null
         default:
           return unreachable(result)

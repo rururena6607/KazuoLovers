@@ -72,6 +72,8 @@ export const receptionStatsOfResults = (results: readonly ReceptionResult[]): Re
   for (const result of results) {
     switch (result) {
       case 'opp_miss':
+      case 'in':
+      // レシーブ待ちは結果がまだ分からないので、受数に入れない（5 章「レシーブ待ちの記録」）
         continue
       case 'A':
         excellent++

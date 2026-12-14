@@ -6,6 +6,7 @@ import type {
   OppAttackRecord,
   PointRecord,
   ReceptionRecord,
+  RecordPart,
   ServeRecord,
 } from './records.ts'
 
@@ -34,8 +35,13 @@ export interface RoleChannel {
 }
 
 export interface RecordRepository {
-  /** 保存する。送れなくても失敗にせず、送信待ちに残す。同じ clientId は上書きする */
-  save(rec: AnyRecord): Promise<void>
+  /**
+   * 保存する。送れなくても失敗にせず、送信待ちに残す。同じ clientId は上書きする。
+   * part を渡すと、すでにある記録のその係の項目だけを書き換え、ほかの係の項目には触れない
+   * （相手のサーブ・相手のスパイクだけ。F-14「ほかの係の項目を消さない」）。
+   * レシーブ待ち（result が in）の保存は、もう結果が入っている記録をレシーブ待ちに戻さない
+   */
+  save(rec: AnyRecord, part?: RecordPart): Promise<void>
   remove(clientId: string): Promise<void>
   listBySet(setId: string): Promise<SetRecords>
   /** その試合のセットの記録が変わるたびに呼ぶ。登録した直後にも1回呼ぶ */

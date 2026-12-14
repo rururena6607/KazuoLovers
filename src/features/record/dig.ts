@@ -46,9 +46,9 @@ export const DIG_RESULTS: readonly { value: OppAttackResult; label: string }[] =
   { value: 'opp_error', label: '相手ミス' },
 ]
 
-/** 拾えた（A〜D）ときの評価。拾えず・ブロック・相手ミスは null */
+/** 拾えた（A〜D）ときの評価。拾えず・ブロック・相手ミス・レシーブ待ちは null */
 export const digGradeOf = (result: OppAttackResult): Grade | null =>
-  result === 'killed' || result === 'blocked' || result === 'opp_error' ? null : result
+  result === 'killed' || result === 'blocked' || result === 'opp_error' || result === 'in' ? null : result
 
 /**
  * 確定した1本。結果ボタンで確定し、ほかは任意なので必ず作れる。入れたものをそのまま残す。

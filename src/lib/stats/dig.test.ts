@@ -55,6 +55,12 @@ describe('digStatsOf（拾えた率。要件定義書 5 章の計算例）', () 
     expect(s.digRate).toBeCloseTo(66.67, 1)
   })
 
+  it('レシーブ待ちは、本数にも拾えた率にも入れない（5 章「レシーブ待ちの記録」）', () => {
+    const s = digStatsOf([...records, ...many('in', 2)])
+    expect(s).toMatchObject({ total: 10, dug: 6, killed: 3 })
+    expect(s.digRate).toBeCloseTo(66.67, 1)
+  })
+
   it('全部拾えずなら 0%', () => {
     expect(digStatsOf(many('killed', 2)).digRate).toBe(0)
   })

@@ -147,6 +147,17 @@ describe('receptionStatsOf（JVA 記録票）', () => {
     expect(stats.successRate).toBe(100)
   })
 
+  it('5 章の計算例：10本のうちA5・B3・C1・レシーブ待ち1 → 受数9、（500＋150）÷ 9 ≒ 72.2%', () => {
+    const stats = receptionStatsOf([
+      ...repeat(5, () => reception('A')),
+      ...repeat(3, () => reception('B')),
+      reception('C'),
+      reception('in'),
+    ])
+    expect(stats.receptions).toBe(9)
+    expect(stats.successRate).toBeCloseTo(72.2, 1)
+  })
+
   it('受数0 → null', () => {
     const stats = receptionStatsOf([reception('opp_miss')])
     expect(stats.receptions).toBe(0)

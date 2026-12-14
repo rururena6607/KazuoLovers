@@ -10,7 +10,7 @@ import { shareOf, type CourseShare } from './course.ts'
 import { percent } from './metrics.ts'
 
 export interface DigStats {
-  /** 記録した相手のスパイクの本数（相手ミス・ブロックも含む） */
+  /** 記録した相手のスパイクの本数（相手ミス・ブロックも含む。結果が分からないレシーブ待ちは含まない） */
   total: number
   /** 拾えた（結果が A〜D） */
   dug: number
@@ -29,13 +29,16 @@ export function digStatsOf(records: readonly OppAttackRecord[]): DigStats {
   let killed = 0
   let oppError = 0
   let blocked = 0
+  let waiting = 0
   for (const r of records) {
-    if (r.result === 'killed') killed++
+    // レシーブ待ちは拾えたかどうかがまだ分からない（5 章「レシーブ待ちの記録」）
+    if (r.result === 'in') waiting++
+    else if (r.result === 'killed') killed++
     else if (r.result === 'opp_error') oppError++
     else if (r.result === 'blocked') blocked++
     else dug++ // A〜D。評価の良し悪しは、この率には入れない
   }
-  return { total: records.length, dug, killed, oppError, blocked, digRate: percent(dug, dug + killed) }
+  return { total: records.length - waiting, dug, killed, oppError, blocked, digRate: percent(dug, dug + killed) }
 }
 
 /** 落ちた位置の割合（自コート）。位置を入れなかった記録は分母に入れない */

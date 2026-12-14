@@ -102,6 +102,13 @@ describe('bTeamServes（Aのサーブレシーブから。相手サーバーが�
   })
 })
 
+describe('レシーブ待ち（5 章「レシーブ待ちの記録」）', () => {
+  it('Bチームのサーブ・アタックの打数に入れない', () => {
+    expect(bTeamServes([reception('in', 'b7'), reception('A', 'b7')], members)).toHaveLength(1)
+    expect(bTeamAttacks([opp('in', 'b7'), opp('killed', 'b7')], members)).toHaveLength(1)
+  })
+})
+
 describe('bTeamReceptions（Aのサーブから。受けた相手が入っていて A〜D の本数だけ）', () => {
   // 部員 p7 が受けた：A2・B1・C1 の 4 本 →（100 × 2 ＋ 50 × 1）÷ 4 = 62.5%
   const serves = [
