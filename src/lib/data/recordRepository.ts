@@ -5,16 +5,21 @@
 // ほかの端末の記録は、送る先の watch（Realtime、T-25）で受け取って反映する。
 import type {
   AnyRecord,
+  RecordPart,
   RecordRepository,
   SetRecords,
   Unsubscribe,
 } from '../../contracts/index.ts'
+import { isWaiting, mergePart, mergeSave } from './recordParts.ts'
 import { emptySetRecords } from './recordRows.ts'
 
 /** 記録を送る先。失敗したら reject する */
 export interface RemoteRecordStore {
-  /** 同じ clientId は上書きする */
-  upsert(rec: AnyRecord): Promise<void>
+  /**
+   * 同じ clientId は上書きする。part があれば、すでにある行のその係の項目だけを書き換える（行がなければ何もしない）。
+   * レシーブ待ち（isWaiting）は、行があれば打った側の項目だけを書き換える
+   */
+  upsert(rec: AnyRecord, part?: RecordPart): Promise<void>
   remove(clientId: string): Promise<void>
   listBySet(setId: string): Promise<SetRecords>
   /** その試合のセットの id を、セットの番号の順に返す */
@@ -31,7 +36,7 @@ export interface RemoteChanges {
 }
 
 /** 送信待ちの操作。同じ clientId は新しい操作で置き換える */
-export type PendingOp = { type: 'save'; rec: AnyRecord } | { type: 'remove'; clientId: string }
+export type PendingOp = { type: 'save'; rec: AnyRecord; part?: RecordPart } | { type: 'remove'; clientId: string }
 type Op = PendingOp
 
 export const opClientId = (op: PendingOp) => (op.type === 'save' ? op.rec.clientId : op.clientId)
@@ -73,9 +78,38 @@ const byTime = (a: { recordedAt: string }, b: { recordedAt: string }) =>
 const without = <T extends { clientId: string }>(list: T[], clientId: string) =>
   list.filter((r) => r.clientId !== clientId)
 
+const findRecord = (sets: readonly SetRecords[], clientId: string): AnyRecord | undefined => {
+  for (const s of sets) {
+    for (const list of [s.serves, s.receptions, s.attacks, s.oppAttacks ?? [], s.points]) {
+      const found = list.find((r) => r.clientId === clientId)
+      if (found) return found
+    }
+  }
+  return undefined
+}
+
+/** 係の項目だけの操作か（ほかの端末の記録に重ねられる） */
+const isPartial = (op: Op) => op.type === 'save' && (op.part !== undefined || isWaiting(op.rec))
+
+/**
+ * 同じ記録の送信待ちに、新しい操作を重ねる。ふつうは新しいほうで置き換える。
+ * 係の項目だけの保存（part）は、まだ送っていない前の保存を落とさないように1つにまとめる
+ */
+function mergeOps(prev: Op | undefined, next: Op): Op {
+  if (!prev || next.type === 'remove' || !isPartial(next)) return next
+  // 消した記録に、係の項目だけを足して戻さない
+  if (prev.type === 'remove') return next.part ? prev : next
+  if (prev.part && prev.part === next.part) return next
+  // 前の保存が記録全体（まだ行がないかもしれない）か、もう一方の係の項目なら、合わせた全体を送る
+  return { type: 'save', rec: next.part ? mergePart(prev.rec, next.rec, next.part) : mergeSave(prev.rec, next.rec) }
+}
+
 /** 操作を1つ重ねた SetRecords を返す。元は変えない。その記録のセットがなければ null */
 function applyOp(sets: SetRecords[], op: Op): SetRecords[] | null {
   const clientId = opClientId(op)
+  const existing = isPartial(op) ? findRecord(sets, clientId) : undefined
+  // 係の項目だけの保存で、元の記録がない（ほかの端末で消された）なら、何もしない
+  if (op.type === 'save' && op.part && !existing) return sets
   const removed = sets.map((s) => ({
     setId: s.setId,
     serves: without(s.serves, clientId),
@@ -85,7 +119,7 @@ function applyOp(sets: SetRecords[], op: Op): SetRecords[] | null {
     points: without(s.points, clientId),
   }))
   if (op.type === 'remove') return removed
-  const rec = op.rec
+  const rec = existing ? mergeSave(existing, op.rec, op.part) : op.rec
   const target = removed.find((s) => s.setId === rec.setId)
   if (!target) return null
   switch (rec.kind) {
@@ -181,14 +215,18 @@ export function createRecordRepository(
     sub.unwatch = remote.watch(sub.matchId, setIds, {
       onRecord(rec) {
         // 自分の端末で直してまだ送っていない記録は、そちらを新しいものとする（古い版が届いても戻さない）
-        if (!subs.has(sub) || pending.has(rec.clientId)) return
+        // ただし係の項目だけの送信待ちは、届いた記録に重ねる（ほかの係の項目を受け取る）
+        const waiting = pending.get(rec.clientId)
+        if (!subs.has(sub) || (waiting && !isPartial(waiting))) return
         const op: Op = { type: 'save', rec }
         if (sub.during) {
           sub.during.push(op)
+          if (waiting) sub.during.push(waiting)
           return
         }
         if (!sub.sets) return
-        const next = applyOp(sub.sets, op)
+        const received = applyOp(sub.sets, op)
+        const next = received && waiting ? applyOp(received, waiting) : received
         if (next) {
           sub.sets = next
           sub.onChange(next)
@@ -224,7 +262,7 @@ export function createRecordRepository(
   const sendAll = async () => {
     for (const [clientId, op] of [...pending]) {
       try {
-        if (op.type === 'save') await remote.upsert(op.rec)
+        if (op.type === 'save') await remote.upsert(op.rec, op.part)
         else await remote.remove(clientId)
         // 送っているあいだに同じ記録が変わっていたら、新しいほうを送信待ちに残す
         if (pending.get(clientId) === op) {
@@ -258,11 +296,12 @@ export function createRecordRepository(
   /** 戻し終わるまでに保存・削除した記録。送り終わって送信待ちから消えても、古いものを戻さない */
   let touchedBeforeRestore: Set<string> | null = new Set()
 
-  const enqueue = async (clientId: string, op: Op) => {
+  const enqueue = async (clientId: string, added: Op) => {
     touchedBeforeRestore?.add(clientId)
+    const op = mergeOps(pending.get(clientId), added)
     pending.set(clientId, op)
     notifyPending()
-    applyToSubs(op)
+    applyToSubs(added)
     // 送る前に端末に残す。送っている途中でアプリが閉じても、次に開いたときに送り直せる
     await keep(() => store.put(op))
     await flush()
@@ -287,8 +326,8 @@ export function createRecordRepository(
   })()
 
   return {
-    save(rec) {
-      return enqueue(rec.clientId, { type: 'save', rec })
+    save(rec, part) {
+      return enqueue(rec.clientId, part ? { type: 'save', rec, part } : { type: 'save', rec })
     },
     remove(clientId) {
       return enqueue(clientId, { type: 'remove', clientId })
