@@ -6,6 +6,7 @@ import type {
   SetRecords,
 } from '../../contracts/index.ts'
 import {
+  attackStatsByHeight,
   attackStatsByPlayer,
   isBackAttack,
   attackStatsByPrevReception,
@@ -17,6 +18,8 @@ import {
   practiceStatsByPlayer as practiceStatsByPlayerWith,
   practiceStatsByTargetZone as practiceStatsByTargetZoneWith,
   practiceStatsOf as practiceStatsOfWith,
+  receptionStatsByOppServeFromZone,
+  receptionStatsByOppServeSpeed,
   receptionStatsByOppServeType,
   receptionStatsByPlayer,
   receptionStatsByZone as receptionStatsByZoneWith,
@@ -363,6 +366,45 @@ describe('セット別・相手別の要約', () => {
 
   it('キーが null のセットは入れない', () => {
     expect(summaryByGroup(sets, () => null).size).toBe(0)
+  })
+})
+
+describe('打点別と、相手のサーブの速さ別・打った位置別（F-26。5 章「速さ別・打点別・打った位置別の成績」）', () => {
+  it('アタック：高い＝決定1・継続1 の2本 → 決定率 50%。打点なしは入れない', () => {
+    const by = attackStatsByHeight([
+      attack({ height: 'high', result: 'kill' }),
+      attack({ height: 'high', result: 'continue' }),
+      attack({ result: 'kill' }),
+    ])
+    expect([...by.keys()]).toEqual(['high'])
+    expect(by.get('high')?.killRate).toBe(50)
+  })
+
+  it('レシーブ：相手のサーブが速い（記録する側から見て左＝相手の1から）＝A1・B1・被エース1・レシーブ待ち1 → 受数3、（100 ＋ 50）÷ 3 = 50%、被エース率 33.3%', () => {
+    const records = [
+      reception({ oppServeSpeed: 'fast', oppServeFromX: 0.1, result: 'A' }),
+      reception({ oppServeSpeed: 'fast', oppServeFromX: 0.1, result: 'B' }),
+      reception({ oppServeSpeed: 'fast', oppServeFromX: 0.1, result: 'ace' }),
+      reception({ oppServeSpeed: 'fast', oppServeFromX: 0.1, result: 'in', receiverId: null }),
+      reception({ result: 'D' }),
+    ]
+    for (const s of [
+      receptionStatsByOppServeSpeed(records).get('fast'),
+      receptionStatsByOppServeFromZone(records, zoneOf).get(1),
+    ]) {
+      expect(s?.receptions).toBe(3)
+      expect(s?.successRate).toBe(50)
+      expect(s?.acedRate).toBeCloseTo(33.33, 1)
+    }
+    expect(receptionStatsByOppServeSpeed(records).size).toBe(1)
+  })
+
+  it('相手のサーブの打った位置別：記録する側から見て左から 1・6・5。位置なしは入れない', () => {
+    const by = receptionStatsByOppServeFromZone(
+      [0.1, 0.5, 0.9, 0.95, null].map((x) => reception({ oppServeFromX: x })),
+      zoneOf,
+    )
+    expect([...by].map(([zone, s]) => [zone, s.receptions])).toEqual([[1, 1], [6, 1], [5, 2]])
   })
 })
 

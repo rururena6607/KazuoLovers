@@ -102,6 +102,21 @@ describe('bTeamServes（Aのサーブレシーブから。相手サーバーが�
   })
 })
 
+describe('サーブの打った位置の左右（5 章「紅白戦の個人成績」：1 − 横位置）', () => {
+  it('Bのサーブ：記録する側から見て左（相手の1）→ 打った側から見て右（自コートの1）。位置なしは null', () => {
+    const [a, b] = bTeamServes(
+      [{ ...reception('A', 'b7'), oppServeFromX: 0.25 }, reception('A', 'b7')],
+      members,
+    )
+    expect(a?.fromX).toBe(0.75)
+    expect(b?.fromX).toBeNull()
+  })
+  it('Bのレシーブ：Aのサーブの位置も、受けた側から見た左右にする', () => {
+    const [r] = bTeamReceptions([serve({ receiverId: 'b7', reception: 'A', fromX: 0.75 })], members)
+    expect(r?.oppServeFromX).toBe(0.25)
+  })
+})
+
 describe('レシーブ待ち（5 章「レシーブ待ちの記録」）', () => {
   it('Bチームのサーブ・アタックの打数に入れない', () => {
     expect(bTeamServes([reception('in', 'b7'), reception('A', 'b7')], members)).toHaveLength(1)

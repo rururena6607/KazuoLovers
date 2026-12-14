@@ -25,6 +25,9 @@ export function oppPlayerMapOf(
   return map
 }
 
+/** エンドライン上の横位置を、ネットの反対側から見た左右に直す（5 章「紅白戦の個人成績」：1 − 横位置）。位置なしは null */
+const mirrorX = (x: number | null | undefined): number | null => (x === null || x === undefined ? null : 1 - x)
+
 /**
  * Bチームのサーブ。被エース＝Bのエース、A〜D＝イン（受けた評価つき）、相手ミス＝Bのミス。
  * 相手サーブの種類は任意で、空のときは ServeRecord の形に合わせて 'other' を入れる。そのため、サーブの種類別の表には
@@ -48,7 +51,7 @@ export function bTeamServes(
       setId: r.setId,
       serverId,
       serveType: r.oppServeType ?? 'other',
-      fromX: null,
+      fromX: mirrorX(r.oppServeFromX),
       toX: null,
       toY: null,
       result: r.result === 'ace' ? 'ace' : r.result === 'opp_miss' ? 'miss' : 'in',
@@ -56,6 +59,7 @@ export function bTeamServes(
       reception: r.result === 'ace' || r.result === 'opp_miss' ? null : r.result,
       receiverId: null,
       targetZone: null,
+      speed: r.oppServeSpeed ?? null,
       recordedAt: r.recordedAt,
     })
   }
@@ -78,6 +82,8 @@ export function bTeamReceptions(serves: readonly ServeRecord[], members: OppPlay
       receiverId,
       oppServerId: null,
       oppServeType: s.serveType,
+      oppServeFromX: mirrorX(s.fromX),
+      oppServeSpeed: s.speed ?? null,
       atX: null,
       atY: null,
       result: s.reception,
