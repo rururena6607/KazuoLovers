@@ -91,7 +91,7 @@ const receptionRow = (n: number, receiverId: string, setId: string, result: Rece
   set_id: setId,
   receiver_id: receiverId,
   opp_server_id: null,
-  opp_serve_type: null,
+  opp_serve_type: null, opp_serve_from_x: null, opp_serve_speed: null,
   at_x: null,
   at_y: null,
   result,

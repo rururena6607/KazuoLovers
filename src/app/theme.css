@@ -304,6 +304,14 @@ button {
   font-size: 14px;
 }
 /* 係の端末で、自分の番でないとき */
+.role-waiting p {
+  margin: 0;
+}
+
+.role-waiting .btn {
+  margin-top: 12px;
+}
+
 .role-waiting {
   margin: 0;
   padding: 16px 8px;

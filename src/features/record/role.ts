@@ -1,6 +1,6 @@
 // 同時記録の担当（F-14、T-42。監督の要望）。
 // 2〜3台で同じ試合を開き、端末ごとに担当を選ぶ。記録は Realtime でほかの端末に届く（T-25）ので、
-// 担当の端末は自分の入力欄だけを出す。「すべて」は今までどおり1台で全部を記録する。
+// 担当の端末は自分の入力欄だけを出し、前の係が入力すると切り替わる（6 章「係の順番」）。「すべて」は今までどおり1台で全部を記録する。
 // 担当は端末に覚えておく（試合が変わっても同じ人が同じ係をすることが多いので）。
 
 export type RecordRole = 'all' | 'serve' | 'reception' | 'rally'
@@ -35,7 +35,7 @@ export function saveRole(role: RecordRole, storage: Pick<Storage, 'setItem'> | u
 }
 
 /** いま出す入力欄 */
-export type Panel = 'serve' | 'reception' | 'attack' | 'dig' | 'list' | 'none'
+export type Panel = 'serve' | 'oppServe' | 'reception' | 'attack' | 'dig' | 'digResult' | 'list' | 'none'
 
 export interface PanelState {
   role: RecordRole
@@ -49,33 +49,62 @@ export interface PanelState {
   turn: 'us' | 'opp'
   /** サーブ・レシーブのどちらの欄か（サーブ権の側、または付け足しで選んだ側） */
   shown: 'us' | 'opp'
+  /** レシーブ係の結果を待っている1本の種類（6 章「係の順番」）。なければ null */
+  waiting: 'reception' | 'opp_attack' | null
+  /** ラリー中のタブを、この1本のあとに自分で押したか（押していなければ自動で決めた欄） */
+  tabChosen: boolean
+  /** レシーブ係が「先に記録する」を押した */
+  early: boolean
+  /** 直前の1本への付け足しを開いている（レシーブ係：レシーブ、スパイク係：相手のスパイク） */
+  attaching: boolean
 }
 
 /**
  * 出す入力欄を決める。
  * - すべて：今までどおり（ラリー中はタブで選んだ欄、それ以外はサーブ権の側）
- * - サーブ係：自チームのサーブのときだけサーブ欄（ラリー中も次のサーブと付け足しのために出す）
- * - レシーブ係：相手のサーブのときだけレシーブ欄
- * - スパイク係：ラリー中だけ、攻撃している側の欄（自チーム＝アタック、相手＝相手のスパイク）
+ *   ほかの端末が作ったレシーブ待ちの1本があれば、その結果の欄
+ * - サーブ係：サーブ権の側のサーブ欄（ラリー中も次のサーブと付け足しのために出す）
+ * - レシーブ係：レシーブ待ちの1本があるとき、その結果の欄。「先に記録する」を押したら待たずに出す
+ * - スパイク係：ラリー中だけ、攻撃している側の欄（自チーム＝アタック、相手＝相手のスパイク）。
+ *   相手のスパイクの結果を待つあいだは、コースを足せるようにその欄のまま
  * 自分の番でないときは 'none'（画面は「待っています」と出す）
  */
 export function visiblePanel(s: PanelState): Panel {
   if (s.showList) return 'list'
   switch (s.role) {
     case 'all':
+      if (s.waiting && !s.tabChosen) return resultPanel(s.waiting)
       if (s.rally && s.rallyTab === 'attack') return 'attack'
       if (s.rally && s.rallyTab === 'dig') return 'dig'
       return s.shown === 'us' ? 'serve' : 'reception'
     case 'serve':
-      return s.shown === 'us' ? 'serve' : 'none'
+      return s.shown === 'us' ? 'serve' : 'oppServe'
     case 'reception':
-      return s.shown === 'opp' ? 'reception' : 'none'
+      if (s.waiting) return resultPanel(s.waiting)
+      if (s.attaching) return 'reception'
+      return s.early ? (earlyPanelOf(s) ?? 'none') : 'none'
     case 'rally':
+      if (s.attaching) return 'dig'
       if (!s.rally) return 'none'
+      if (s.waiting && !s.tabChosen) return s.waiting === 'opp_attack' ? 'dig' : 'none'
       // タブで選び直したらそちら。閉じたとき（null）や付け足しのタブは、攻撃している側
       if (s.rallyTab === 'attack' || s.rallyTab === 'dig') return s.rallyTab
       return s.turn === 'us' ? 'attack' : 'dig'
   }
+}
+
+/** レシーブ待ちの1本に結果を足す欄 */
+const resultPanel = (waiting: 'reception' | 'opp_attack'): Panel =>
+  waiting === 'reception' ? 'reception' : 'digResult'
+
+/**
+ * レシーブ係が「先に記録する」で出せる欄（6 章「前の係が遅れたとき」）。
+ * 相手のサーブの番ならレシーブ、ラリー中で相手が打ってくる番なら相手のスパイクの結果。受ける番でなければ null
+ */
+export function earlyPanelOf(s: Pick<PanelState, 'rally' | 'turn' | 'shown' | 'waiting'>): Panel | null {
+  if (s.waiting) return null
+  if (s.rally) return s.turn === 'opp' ? 'digResult' : null
+  return s.shown === 'opp' ? 'reception' : null
 }
 
 const labelOf = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role
@@ -100,14 +129,22 @@ export function conflictText(role: RecordRole, others: readonly string[]): strin
 }
 
 /** 自分の番でないときに出す案内 */
-export function waitingText(role: RecordRole): string {
+export function waitingText(role: RecordRole, s: Pick<PanelState, 'rally' | 'turn' | 'shown' | 'waiting'>): string {
   switch (role) {
-    case 'serve':
-      return '相手のサーブです。レシーブ係が記録します。自チームのサーブになると入力欄が出ます'
     case 'reception':
-      return '自チームのサーブです。サーブ係が記録します。相手のサーブになると入力欄が出ます（セットが相手のサーブから始まるときは、上の「相手のサーブ」を押してください）'
+      if (s.rally) {
+        return s.turn === 'opp'
+          ? '相手の攻撃です。スパイク係が「入った」を押すと、レシーブの入力欄が出ます'
+          : '自チームの攻撃です。スパイク係が記録します'
+      }
+      return s.shown === 'opp'
+        ? '相手のサーブです。サーブ係が「入った」を押すと、レシーブの入力欄が出ます'
+        : '自チームのサーブです。サーブ係が記録します'
     case 'rally':
-      return 'サーブ・レシーブを待っています。ラリーが始まると入力欄が出ます'
+      return s.waiting
+        ? 'レシーブ係の結果を待っています。結果が入ると、アタックの入力欄が出ます'
+        : 'サーブ・レシーブを待っています。ラリーが始まると入力欄が出ます'
+    case 'serve':
     case 'all':
       return ''
   }

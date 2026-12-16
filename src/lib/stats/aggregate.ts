@@ -20,6 +20,7 @@ import {
   type ServeStats,
   type ServeType,
   type SetRecords,
+  type Height,
   type Speed,
 } from '../../contracts/index.ts'
 import {
@@ -49,6 +50,7 @@ export type SplitsOf = (setId: string) => readonly [number, number] | undefined
 const SERVE_TYPE_ORDER: readonly ServeType[] = ['float', 'jump_float', 'jump', 'other']
 const ATTACK_TYPE_ORDER: readonly AttackType[] = ['left', 'center', 'right', 'back', 'other']
 const SPEED_ORDER: readonly Speed[] = ['fast', 'slow']
+const HEIGHT_ORDER: readonly Height[] = ['high', 'low']
 const GRADE_ORDER: readonly Grade[] = ['A', 'B', 'C', 'D']
 
 /** ヒートマップに並べるゾーン（番号順）。ZONES から求める */
@@ -162,6 +164,22 @@ export const receptionStatsByOppServeType = (
 ): Map<ServeType, ReceptionStats> =>
   inOrder(mapValues(groupBy(receptions, (r) => r.oppServeType), receptionStatsOf), SERVE_TYPE_ORDER)
 
+/** 相手のサーブの速さ別（F-26）。速さを入れなかった本数は、どちらにも入れない。速い・遅いの順に返す */
+export const receptionStatsByOppServeSpeed = (
+  receptions: readonly ReceptionRecord[],
+): Map<Speed, ReceptionStats> =>
+  inOrder(mapValues(groupBy(receptions, (r) => r.oppServeSpeed ?? null), receptionStatsOf), SPEED_ORDER)
+
+/**
+ * 相手のサーブの打った位置別（F-26）。相手コートのエンドライン上の位置を、相手コート奥のゾーン（ZONES.opponent.back の順）に
+ * 3 等分で分ける（F-24 の列の境目は使わない）。位置なしは入れない
+ */
+export const receptionStatsByOppServeFromZone = (
+  receptions: readonly ReceptionRecord[],
+  zoneOf: ZoneOf,
+): Map<number, ReceptionStats> =>
+  fixedKeys(receptions, ZONES.opponent.back, (r) => zoneOf('opponent', r.oppServeFromX ?? null, 1), receptionStatsOf)
+
 /** 受けた位置別（自コート）。崩されやすい位置を見る */
 export const receptionStatsByZone = (
   receptions: readonly ReceptionRecord[],
@@ -180,6 +198,10 @@ export const attackStatsByType = (attacks: readonly AttackRecord[]): Map<AttackT
 /** 速さ別（F-26）。速さを入れなかった本数は、どちらにも入れない。記録のある速さだけ、速い・遅いの順に返す */
 export const attackStatsBySpeed = (attacks: readonly AttackRecord[]): Map<Speed, AttackStats> =>
   inOrder(mapValues(groupBy(attacks, (a) => a.speed ?? null), attackStatsOf), SPEED_ORDER)
+
+/** 打点別（F-26）。数え方は速さ別と同じで、高い・低いの順に返す */
+export const attackStatsByHeight = (attacks: readonly AttackRecord[]): Map<Height, AttackStats> =>
+  inOrder(mapValues(groupBy(attacks, (a) => a.height ?? null), attackStatsOf), HEIGHT_ORDER)
 
 /** 前のサーブレシーブの評価（A〜D）別。切り返しのアタックは入れない */
 export const attackStatsByPrevReception = (

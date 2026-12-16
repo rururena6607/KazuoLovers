@@ -150,6 +150,31 @@ begin
   insert into public.attacks (client_id, set_id, attacker_id, from_x, from_y, to_x, to_y, speed, result, recorded_at)
   values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 0.2, 0.8, 0.7, 0.2, 'fast', 'kill', now());
 
+  -- ---- 打点・相手のサーブの打った位置と速さ・レシーブ待ち（T-54） ----
+  insert into public.attacks (client_id, set_id, attacker_id, height, result, recorded_at)
+  values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'low', 'kill', now());
+  -- サーブ係が先に作り（受けた選手はまだいない）、レシーブ係が結果を足す
+  insert into public.receptions (client_id, set_id, opp_serve_from_x, opp_serve_speed, result, recorded_at)
+  values ('70000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 0.25, 'fast', 'in', now());
+  update public.receptions set receiver_id = '20000000-0000-0000-0000-00000000000a', result = 'A'
+  where client_id = '70000000-0000-0000-0000-00000000000a';
+  -- 送り直したレシーブ待ちで、結果は in に戻らない
+  insert into public.receptions (client_id, set_id, result, recorded_at)
+  values ('70000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-00000000000a', 'in', now())
+  on conflict (client_id) do nothing;
+  select count(*) into n from public.receptions
+  where client_id = '70000000-0000-0000-0000-00000000000a' and result = 'A' and opp_serve_speed = 'fast' and opp_serve_from_x = 0.25;
+  if n <> 1 then raise exception '確認20 失敗：レシーブ係の結果かサーブ係の項目が消えた'; end if;
+  insert into public.opp_attacks (client_id, set_id, result, recorded_at)
+  values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'in', now());
+  -- 結果が入ったら、受けた選手がいる（今までと同じ）
+  begin
+    insert into public.receptions (client_id, set_id, result, recorded_at)
+    values (gen_random_uuid(), '40000000-0000-0000-0000-00000000000a', 'A', now());
+    raise exception '確認21 失敗：受けた選手のいないレシーブを書けてしまった';
+  exception when check_violation then null;
+  end;
+
   -- ---- 列の境目（sets.col_split_1・2） ----
   update public.sets set col_split_1 = 0.3, col_split_2 = 0.7 where id = '40000000-0000-0000-0000-00000000000a';
   get diagnostics n = row_count;

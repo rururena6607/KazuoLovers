@@ -6,9 +6,11 @@ import type {
   OppAttackRecord,
   PointRecord,
   ReceptionRecord,
+  RecordPart,
   ServeRecord,
   SetRecords,
 } from '../../contracts/index.ts'
+import { isSplitRecord, partFields } from './recordParts.ts'
 
 export const TABLES = {
   serve: 'serves',
@@ -43,6 +45,8 @@ export interface ReceptionRow {
   receiver_id: string | null
   opp_server_id: string | null
   opp_serve_type: ReceptionRecord['oppServeType']
+  opp_serve_from_x: ReceptionRecord['oppServeFromX']
+  opp_serve_speed: ReceptionRecord['oppServeSpeed']
   at_x: number | null
   at_y: number | null
   result: ReceptionRecord['result']
@@ -60,6 +64,7 @@ export interface AttackRow {
   to_x: number | null
   to_y: number | null
   speed: AttackRecord['speed']
+  height: AttackRecord['height']
   result: AttackRecord['result']
   prev_reception: AttackRecord['prevReception']
   recorded_at: string
@@ -97,9 +102,9 @@ export const COLUMNS: Record<RecordTable, string> = {
   serves:
     'client_id,set_id,server_id,serve_type,from_x,to_x,to_y,target_zone,speed,result,miss_type,reception,receiver_id,recorded_at',
   receptions:
-    'client_id,set_id,receiver_id,opp_server_id,opp_serve_type,at_x,at_y,result,recorded_at',
+    'client_id,set_id,receiver_id,opp_server_id,opp_serve_type,opp_serve_from_x,opp_serve_speed,at_x,at_y,result,recorded_at',
   attacks:
-    'client_id,set_id,attacker_id,attack_type,is_back,from_x,from_y,to_x,to_y,speed,result,prev_reception,recorded_at',
+    'client_id,set_id,attacker_id,attack_type,is_back,from_x,from_y,to_x,to_y,speed,height,result,prev_reception,recorded_at',
   opp_attacks:
     'client_id,set_id,hitter_id,digger_id,from_x,from_y,to_x,to_y,speed,result,recorded_at',
   points: 'client_id,set_id,side,cause,source_id,our_score,opp_score,recorded_at',
@@ -136,6 +141,8 @@ export function toRow(rec: AnyRecord): { table: RecordTable; row: RecordRow } {
           receiver_id: rec.receiverId,
           opp_server_id: rec.oppServerId,
           opp_serve_type: rec.oppServeType,
+          opp_serve_from_x: rec.oppServeFromX ?? null,
+          opp_serve_speed: rec.oppServeSpeed ?? null,
           at_x: rec.atX,
           at_y: rec.atY,
           result: rec.result,
@@ -156,6 +163,7 @@ export function toRow(rec: AnyRecord): { table: RecordTable; row: RecordRow } {
           to_x: rec.toX,
           to_y: rec.toY,
           speed: rec.speed ?? null,
+          height: rec.height ?? null,
           result: rec.result,
           prev_reception: rec.prevReception,
           recorded_at: rec.recordedAt,
@@ -195,6 +203,17 @@ export function toRow(rec: AnyRecord): { table: RecordTable; row: RecordRow } {
   }
 }
 
+/** 記録の項目の名前（oppServeType）を、列の名前（opp_serve_type）に直す */
+const columnOf = (field: string) => field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
+
+/** その係の項目だけの行。ほかの係の列には触れない（F-14、recordParts.ts） */
+export function partRow(rec: AnyRecord, part: RecordPart): Record<string, unknown> {
+  const values: Record<string, unknown> = { ...toRow(rec).row }
+  if (!isSplitRecord(rec)) return values
+  const columns = new Set(partFields(rec, part).map(columnOf))
+  return Object.fromEntries(Object.entries(values).filter(([column]) => columns.has(column)))
+}
+
 /** Supabase は '2026-10-15T10:00:01+00:00' の形で返すので、端末で作る ISO 8601（…Z）にそろえる */
 const iso = (t: string) => new Date(t).toISOString()
 
@@ -226,6 +245,8 @@ export function receptionFromRow(r: ReceptionRow): ReceptionRecord {
     receiverId: r.receiver_id,
     oppServerId: r.opp_server_id,
     oppServeType: r.opp_serve_type,
+    oppServeFromX: r.opp_serve_from_x,
+    oppServeSpeed: r.opp_serve_speed,
     atX: r.at_x,
     atY: r.at_y,
     result: r.result,
@@ -246,6 +267,7 @@ export function attackFromRow(r: AttackRow): AttackRecord {
     toX: r.to_x,
     toY: r.to_y,
     speed: r.speed,
+    height: r.height,
     result: r.result,
     prevReception: r.prev_reception,
     recordedAt: iso(r.recorded_at),

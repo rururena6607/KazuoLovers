@@ -292,6 +292,7 @@ describe('AnalysisScreen（サーブ：散布図と選手での絞り込み）',
   })
   it('選手で絞り込む選択肢（全員／7 渡辺）を出す', () => {
     expect(html).toContain('選手で絞り込み')
+    expect(html).toContain('サーブを打った位置で絞り込み')
     expect(html).toContain('全員')
   })
   it('記録がなければ、点は描かない', () => {
