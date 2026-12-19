@@ -8,6 +8,8 @@ import { Heatmap } from './Heatmap.tsx'
 import { ScatterPlot } from './ScatterPlot.tsx'
 import { ScoreTrend, SetResults } from './SetResults.tsx'
 import { MetricRow, StatTable } from './StatTable.tsx'
+import { TouchAnalysis } from './TouchAnalysis.tsx'
+import { hasTouches, onlyTouches, touchView } from './touchView.ts'
 import { emptySet, scoreTrend, setResults } from './setResults.ts'
 import {
   COURSE_NOTES,
@@ -110,6 +112,8 @@ export function AnalysisScreen({
     initialScope ? { [initialScope.kind]: targetOf(initialScope) } : {},
   )
   const [tab, setTab] = useState<Tab>('serve')
+  /** 矢印の記録の分析「ラリー」を開いているか（F-28）。選ぶまでは、矢印だけの記録なら開く */
+  const [touchChosen, setTouchChosen] = useState<boolean | null>(null)
   /** ヒートマップ・コース割合・散布図を絞る選手の id。'' は全員（F-22） */
   const [playerFilter, setPlayerFilter] = useState('')
   /** 同じものを絞る、サーブを打った位置のゾーン。'' はすべて（F-11） */
@@ -142,6 +146,11 @@ export function AnalysisScreen({
   const matchLike = parts ? parts.scrimmage : sets
   // セットごとの列の境目（F-24）。相手コートのゾーンの計算に使う
   const splitsOf = useMemo(() => splitsOfSets(data.gameSets), [data.gameSets])
+  const showTouches = hasTouches(matchLike) && (touchChosen ?? onlyTouches(matchLike))
+  const touches = useMemo(
+    () => (showTouches ? touchView(matchLike, data.players, splitsOf, kind === 'set') : null),
+    [showTouches, matchLike, data.players, splitsOf, kind],
+  )
   // 選手での絞り込み（F-22）。範囲やタブを変えて、選んだ選手の記録がなくなったら全員に戻す
   const playerChoices = useMemo(
     () => playerOptions(tab, matchLike, data.players),
@@ -243,90 +252,108 @@ export function AnalysisScreen({
           {parts && <h3 className="an-part">紅白戦</h3>}
           <div className="an-seg" role="group" aria-label="種類">
             {TABS.map((t) => (
-              <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>
+              <button
+                key={t}
+                type="button"
+                aria-pressed={!touches && tab === t}
+                onClick={() => {
+                  setTab(t)
+                  setTouchChosen(false)
+                }}
+              >
                 {TAB_LABELS[t]}
               </button>
             ))}
+            {hasTouches(matchLike) && (
+              <button type="button" aria-pressed={touches !== null} onClick={() => setTouchChosen(true)}>
+                ラリー
+              </button>
+            )}
           </div>
 
           {results && <SetResults table={results} onSelect={openSet} />}
-          <MetricRow metrics={overview.metrics} />
-          {playerChoices.length > 0 && (
-            <select
-              className="an-select"
-              aria-label="選手で絞り込み"
-              value={filterId}
-              onChange={(e) => setPlayerFilter(e.target.value)}
-            >
-              <option value="">全員</option>
-              {playerChoices.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          )}
-          {serveFrom && (
-            <select
-              className="an-select"
-              aria-label="サーブを打った位置で絞り込み"
-              value={fromZone}
-              onChange={(e) => setFromFilter(e.target.value)}
-            >
-              <option value="">{tab === 'reception' ? '相手が打った位置：すべて' : '打った位置：すべて'}</option>
-              {serveFrom.rows.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {`${r.label}から`}
-                </option>
-              ))}
-            </select>
-          )}
-          {overview.heat && <Heatmap map={overview.heat} />}
-          {overview.course && (
+          {touches && <TouchAnalysis view={touches} />}
+          {!touches && (
             <>
-              <Heatmap map={overview.course} />
-              <p className="an-note">{tab === 'serve' ? COURSE_NOTES.serve : COURSE_NOTES.reception}</p>
+              <MetricRow metrics={overview.metrics} />
+              {playerChoices.length > 0 && (
+                <select
+                  className="an-select"
+                  aria-label="選手で絞り込み"
+                  value={filterId}
+                  onChange={(e) => setPlayerFilter(e.target.value)}
+                >
+                  <option value="">全員</option>
+                  {playerChoices.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {serveFrom && (
+                <select
+                  className="an-select"
+                  aria-label="サーブを打った位置で絞り込み"
+                  value={fromZone}
+                  onChange={(e) => setFromFilter(e.target.value)}
+                >
+                  <option value="">{tab === 'reception' ? '相手が打った位置：すべて' : '打った位置：すべて'}</option>
+                  {serveFrom.rows.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {`${r.label}から`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {overview.heat && <Heatmap map={overview.heat} />}
+              {overview.course && (
+                <>
+                  <Heatmap map={overview.course} />
+                  <p className="an-note">{tab === 'serve' ? COURSE_NOTES.serve : COURSE_NOTES.reception}</p>
+                </>
+              )}
+              {overview.dig && (
+                <section className="an-section" aria-label="相手のスパイク">
+                  <h3>相手のスパイク</h3>
+                  <MetricRow metrics={overview.dig.metrics} />
+                  <Heatmap map={overview.dig.landing} />
+                  <Heatmap map={overview.dig.origin} />
+                  <p className="an-note">{DIG_NOTE}</p>
+                </section>
+              )}
+              {overview.scatter && (
+                <>
+                  <ScatterPlot scatter={overview.scatter} />
+                  <p className="an-note">{SCATTER_NOTE}</p>
+                </>
+              )}
+              {overview.types && <StatTable title="サーブの種類別" nameHeader="種類" table={overview.types} />}
+              {overview.speed && (
+                <>
+                  <StatTable title={tab === 'reception' ? '相手のサーブの速さ別' : '速さ別'} nameHeader="速さ" table={overview.speed} />
+                  <p className="an-note">{SPEED_NOTE}</p>
+                </>
+              )}
+              {overview.height && (
+                <>
+                  <StatTable title="打点別" nameHeader="打点" table={overview.height} />
+                  <p className="an-note">{HEIGHT_NOTE}</p>
+                </>
+              )}
+              {serveFrom && (
+                <>
+                  <StatTable
+                    title={tab === 'reception' ? '相手のサーブの打った位置別' : '打った位置別'}
+                    nameHeader="位置"
+                    table={serveFrom}
+                  />
+                  <p className="an-note">{SERVE_FROM_NOTE}</p>
+                </>
+              )}
+              <StatTable title="選手別" nameHeader="選手" table={overview.players} />
             </>
           )}
-          {overview.dig && (
-            <section className="an-section" aria-label="相手のスパイク">
-              <h3>相手のスパイク</h3>
-              <MetricRow metrics={overview.dig.metrics} />
-              <Heatmap map={overview.dig.landing} />
-              <Heatmap map={overview.dig.origin} />
-              <p className="an-note">{DIG_NOTE}</p>
-            </section>
-          )}
-          {overview.scatter && (
-            <>
-              <ScatterPlot scatter={overview.scatter} />
-              <p className="an-note">{SCATTER_NOTE}</p>
-            </>
-          )}
-          {overview.types && <StatTable title="サーブの種類別" nameHeader="種類" table={overview.types} />}
-          {overview.speed && (
-            <>
-              <StatTable title={tab === 'reception' ? '相手のサーブの速さ別' : '速さ別'} nameHeader="速さ" table={overview.speed} />
-              <p className="an-note">{SPEED_NOTE}</p>
-            </>
-          )}
-          {overview.height && (
-            <>
-              <StatTable title="打点別" nameHeader="打点" table={overview.height} />
-              <p className="an-note">{HEIGHT_NOTE}</p>
-            </>
-          )}
-          {serveFrom && (
-            <>
-              <StatTable
-                title={tab === 'reception' ? '相手のサーブの打った位置別' : '打った位置別'}
-                nameHeader="位置"
-                table={serveFrom}
-              />
-              <p className="an-note">{SERVE_FROM_NOTE}</p>
-            </>
-          )}
-          <StatTable title="選手別" nameHeader="選手" table={overview.players} />
           {trend && <ScoreTrend rows={trend} />}
           <p className="an-note">{referenceNote}</p>
           {parts && <p className="an-note">{SCRIMMAGE_NOTE}</p>}

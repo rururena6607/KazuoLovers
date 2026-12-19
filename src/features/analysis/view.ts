@@ -547,7 +547,7 @@ interface ZoneValue {
 }
 
 /** 値は表示中のゾーンどうしで比べるので、色の濃さは絶対値の最大でそろえる（効果率は 10〜30% 程度に集まる） */
-function makeHeatmap(side: Heatmap['side'], metric: string, values: ZoneValue[]): Heatmap {
+export function makeHeatmap(side: Heatmap['side'], metric: string, values: ZoneValue[]): Heatmap {
   const max = Math.max(0, ...values.map((v) => Math.abs(v.value ?? 0)))
   return {
     side,
