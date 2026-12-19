@@ -6,6 +6,7 @@ import type { Player, TouchRecord } from '../../contracts/index.ts'
 import { courtSideOf, zoneOf } from '../../lib/court/index.ts'
 import { actionOfTouch, type TouchRally } from '../../lib/rally/index.ts'
 import { GRADES, SERVE_TYPES, playerLabel, toggle } from './labels.ts'
+import { guessRally, usualSetter } from './guess.ts'
 import SpeedPicker from './SpeedPicker.tsx'
 import {
   ACTION_LABELS,
@@ -13,7 +14,7 @@ import {
   actionChoices,
   currentTouch,
   directionText,
-  isFilled,
+  isConfirmed,
   shownRally,
   withDetail,
   type Detail,
@@ -21,7 +22,8 @@ import {
 } from './touch.ts'
 
 // 詳細担当（F-28、6 章「矢印の記録」）。矢印担当が足した矢印が、番号付きの一覧ですぐに出る。
-// 1本ずつ、誰が・何を・どうやったかを入れる。全部入ったら次の矢印に進む。どれも任意で、あとからでも入れられる。
+// 動作は矢印から予想して出す（guess.ts）。自チームの「誰が」を順に選び、「OK」で1ラリーをまとめて確かめる。
+// 「どうやったか」は任意。どれも、あとからでも入れられる。
 
 interface Props {
   own: OwnSide
@@ -68,8 +70,18 @@ function Choices<T extends string>({
 export default function DetailPanel({ own, oppName, rallies, players, allPlayers, colSplits, onSave }: Props) {
   const [pinned, setPinned] = useState<Selection | null>(null)
   const [sel, setSel] = useState<Selection | null>(null)
+  /** 「ほか」を開いた矢印 */
+  const [moreFor, setMoreFor] = useState<string | null>(null)
+
   const rally = shownRally(rallies, pinned)
-  const touch = rally && currentTouch(rally.touches, sel)
+  const guesses = guessRally(rally?.touches ?? [])
+  const setter = usualSetter(rallies)
+  const actionNow = (t: TouchRecord) => actionOfTouch(t) ?? guesses[t.no - 1]?.action ?? null
+  /** 予想した選手（トスはいつものセッター） */
+  const guessedPlayer = (t: TouchRecord) =>
+    t.fromSide === 'us' && t.playerId === null && actionNow(t) === 'toss' && players.some((p) => p.id === setter) ? setter : null
+  const needsWho = (t: TouchRecord) => t.fromSide === 'us' && t.playerId === null && guessedPlayer(t) === null
+  const touch = rally && currentTouch(rally.touches, sel, needsWho)
 
   if (!rally || !touch) {
     return (
@@ -81,9 +93,18 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
 
   const index = rallies.indexOf(rally)
   const newest = rallies.length - 1
-  const action = actionOfTouch(touch)
+  const action = actionNow(touch)
   const before = rally.touches.find((t) => t.no === touch.no - 1)
-  const after = rally.touches.find((t) => t.no === touch.no + 1)
+  const guess = guesses[touch.no - 1]
+  const confirmed = isConfirmed(rally.touches)
+  const missing = rally.touches.filter(needsWho).length
+  /** 前のラリーで、まだ確かめていないもの */
+  const undone = rallies.filter((x) => x.point !== null && x !== rally && !isConfirmed(x.touches))
+  const likely = guess?.options ?? []
+  const shownActions =
+    moreFor === touch.clientId
+      ? [...likely, ...actionChoices(touch, before).filter((x) => !likely.includes(x))]
+      : action && !likely.includes(action) ? [...likely, action] : likely
 
   const openRally = (i: number) => {
     const next = rallies[i]
@@ -100,11 +121,26 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
     setSel({ id: t.clientId, stay: true })
     keepRally()
   }
+  /** 動作・どうやったかを直す。選手を選ぶまで、同じ矢印のまま */
   const update = (patch: Partial<Detail>) => {
-    onSave(withDetail(touch, patch, allPlayers))
-    // 全部入ったら次へ進む。もう全部入っていた矢印を直しているときは、動かさない
-    setSel({ id: touch.clientId, stay: isFilled(touch) })
+    onSave(withDetail(touch, { action, ...patch }, allPlayers))
+    setSel({ id: touch.clientId, stay: true })
     keepRally()
+  }
+  /** 選手を選ぶと、見えている動作も確かめたことにして、次の「誰が」に進む */
+  const choosePlayer = (id: string) => {
+    onSave(withDetail(touch, { action, playerId: toggle(touch.playerId, id) }, allPlayers))
+    setSel({ id: touch.clientId, stay: touch.playerId !== null })
+    keepRally()
+  }
+  /** 残りの予想をまとめて確かめる。選手が分からない矢印は空のまま */
+  const confirmAll = () => {
+    for (const t of rally.touches) {
+      const playerId = t.playerId ?? guessedPlayer(t)
+      if (t.action === null || playerId !== t.playerId) onSave(withDetail(t, { action: actionNow(t), playerId }, allPlayers))
+    }
+    setSel(null)
+    setPinned(null)
   }
 
   const whoOf = (t: TouchRecord): string => {
@@ -112,11 +148,11 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
       const zone = zoneOf(courtSideOf('opp'), t.fromX, t.fromY, colSplits)
       return zone === null ? '相手' : `相手 Z${zone}`
     }
-    const p = allPlayers.find((x) => x.id === t.playerId)
-    return p ? playerLabel(p) : '？'
+    const p = allPlayers.find((x) => x.id === (t.playerId ?? guessedPlayer(t)))
+    return p ? playerLabel(p) : '誰？'
   }
   const whatOf = (t: TouchRecord): string => {
-    const a = actionOfTouch(t)
+    const a = actionNow(t)
     return a ? ACTION_LABELS[a] : '？'
   }
 
@@ -140,9 +176,14 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
           >
             →
           </button>
+          {undone[0] && (
+            <button type="button" className="btn btn-sm" onClick={() => openRally(rallies.indexOf(undone[0]!))}>
+              まだ {undone.length}
+            </button>
+          )}
           {index < newest && (
             <button type="button" className="btn btn-sm" onClick={() => openRally(newest)}>
-              最新へ（あと{newest - index}）
+              最新へ
             </button>
           )}
         </div>
@@ -159,11 +200,15 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
             <li key={t.clientId}>
               <button
                 type="button"
-                className={`btn btn-sm${isFilled(t) ? ' is-filled' : ''}`}
+                className={`btn touch-tile${t.action !== null ? ' is-filled' : ''}${t.fromSide === 'opp' ? ' is-opp' : ''}${needsWho(t) ? ' needs-who' : ''}`}
                 aria-pressed={t.clientId === touch.clientId}
                 onClick={() => select(t)}
               >
-                <span className="num">{t.no}</span> {directionText(t)} {whoOf(t)} {whatOf(t)}
+                <span>
+                  <span className="num">{t.no}</span> {whatOf(t)}
+                  {t.action === null && t.no > 1 && <small>予想</small>}
+                </span>
+                <span>{whoOf(t)}</span>
               </button>
             </li>
           ))}
@@ -172,9 +217,11 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
 
       <div className="touch-edit">
         <p className="rally-hint">
-          {touch.no}本目（{directionText(touch)}）{touch.fromSide === 'opp' && ` ${whoOf(touch)}`}
-          {touch.no === 1 && ' サーブ'}
+          {touch.no}本目（{directionText(touch)}）{touch.fromSide === 'opp' ? ` ${whoOf(touch)}` : ' 誰が？'}
         </p>
+        <button type="button" className="btn detail-ok" disabled={confirmed || rally.point === null} onClick={confirmAll}>
+          {confirmed ? '入力ずみ' : rally.point === null ? 'ラリー中' : missing > 0 ? `OK（誰が？ あと${missing}）` : 'このラリー OK'}
+        </button>
         {touch.fromSide === 'us' && (
           <div className="chips" role="group" aria-label="誰が">
             {players.map((p) => (
@@ -183,22 +230,28 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
                 type="button"
                 className="btn chip"
                 aria-pressed={touch.playerId === p.id}
-                onClick={() => update({ playerId: toggle(touch.playerId, p.id) })}
+                onClick={() => choosePlayer(p.id)}
               >
                 {playerLabel(p)}
+                {guessedPlayer(touch) === p.id && <small>予想</small>}
               </button>
             ))}
           </div>
         )}
         {/* 1本目はいつもサーブなので選ばない */}
         {touch.no > 1 && (
-          <Choices
-            label="何を"
-            className="touch-actions"
-            options={actionChoices(touch, before).map((value) => ({ value, label: ACTION_LABELS[value] }))}
-            value={action}
-            onChange={(v) => update({ action: v })}
-          />
+          <div className="touch-actions" role="group" aria-label="何を">
+            {shownActions.map((v) => (
+              <button key={v} type="button" className="btn" aria-pressed={action === v} onClick={() => update({ action: v })}>
+                {ACTION_LABELS[v]}
+              </button>
+            ))}
+            {moreFor !== touch.clientId && (
+              <button type="button" className="btn" onClick={() => setMoreFor(touch.clientId)}>
+                ほか
+              </button>
+            )}
+          </div>
         )}
         {action === 'serve' && (
           <>
@@ -235,11 +288,6 @@ export default function DetailPanel({ own, oppName, rallies, players, allPlayers
             value={touch.toss}
             onChange={(toss) => update({ toss })}
           />
-        )}
-        {after && (
-          <button type="button" className="btn btn-sm" onClick={() => select(after)}>
-            次の矢印へ
-          </button>
         )}
       </div>
     </>
