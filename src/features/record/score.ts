@@ -77,13 +77,14 @@ export function rallyStateOf(
 
 /**
  * そのセットの点数。試合の最後のセット（5セットマッチなら第5、3セットマッチなら第3）は FINAL_SET_POINTS。
+ * 1セットマッチは最終セットとして短くせず、試合の点数のまま数える（F-05）。
  * totalSets は試合のセットの数（管理画面で作ったセット）
  */
 export const setPointsOf = (
   setNo: number,
   totalSets: number,
   matchSetPoints: number = DEFAULT_SET_POINTS,
-): number => (setNo === totalSets ? FINAL_SET_POINTS : matchSetPoints)
+): number => (totalSets > 1 && setNo === totalSets ? FINAL_SET_POINTS : matchSetPoints)
 
 /** 試合に勝った側。どちらかが過半数のセットを取ったら決まる。まだなら null */
 export function matchWinner(setWinners: readonly (Side | null)[], totalSets: number): Side | null {
