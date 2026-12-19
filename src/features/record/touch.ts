@@ -122,45 +122,37 @@ export function withDetail(t: TouchRecord, patch: Partial<Detail>, players: read
   }
 }
 
-/** 誰が・何を・どうやったかが、全部入っているか */
-export function isFilled(t: TouchRecord): boolean {
-  const action = actionOfTouch(t)
-  if (action === null) return false
-  if (t.fromSide === 'us' && t.playerId === null) return false
-  if (action === 'serve' && t.serveType === null) return false
-  if (usesSpeed(action) && t.speed === null) return false
-  if (usesHeight(action) && t.height === null) return false
-  if (usesGrade(action) && t.grade === null) return false
-  return action !== 'toss' || t.toss !== null
-}
+/** 動作を全部確かめたラリーか（「OK」を押したか、1本ずつ選んだ）。「誰が」「どうやったか」は空でもよい */
+export const isConfirmed = (touches: readonly TouchRecord[]): boolean => touches.every((t) => t.action !== null)
 
-/** 選んでいる矢印。stay：自分で選んだ（全部入っていても動かさない） */
+/** 選んでいる矢印。stay：自分で選んだ（動かさない） */
 export interface Selection {
   id: string
   stay: boolean
 }
 
 /**
- * いま詳細を入れる矢印。自分で選んだものか、入れ終わったら次のまだのもの。
- * 選んでいなければ、まだ入っていない最初の矢印（なければ最後）
+ * いま詳細を入れる矢印。自分で選んだもの（stay）か、選手を入れた矢印のあとで、まだ「誰が」が要るもの。
+ * あとになければ前に残っているもの、どこにもなければ選んでいた矢印（なければ最後）
  */
-export function currentTouch(touches: readonly TouchRecord[], sel: Selection | null): TouchRecord | null {
+export function currentTouch(
+  touches: readonly TouchRecord[],
+  sel: Selection | null,
+  needsWho: (t: TouchRecord) => boolean,
+): TouchRecord | null {
   const chosen = sel ? touches.find((t) => t.clientId === sel.id) : undefined
-  if (chosen && (sel?.stay || !isFilled(chosen))) return chosen
-  const rest = chosen ? touches.filter((t) => t.no > chosen.no) : touches
-  return rest.find((t) => !isFilled(t)) ?? chosen ?? touches.at(-1) ?? null
+  if (chosen && sel?.stay) return chosen
+  const after = touches.find((t) => t.no > (chosen?.no ?? 0) && needsWho(t))
+  return after ?? touches.find(needsWho) ?? chosen ?? touches.at(-1) ?? null
 }
 
 /**
- * 詳細担当に出すラリー。入力を始めたラリー（pinned）が終わるまでは、次のラリーが始まっても切り替えない。
- * stay：自分で戻って開いたラリーは、入れ終わっても動かさない
+ * 詳細担当に出すラリー。入力を始めたラリー（pinned）を確かめ終わるまでは、次のラリーが始まっても切り替えない。
+ * stay：自分で戻って開いたラリーは、確かめ終わっても動かさない
  */
 export function shownRally(rallies: readonly TouchRally[], pinned: Selection | null): TouchRally | null {
-  const latest = rallies.at(-1) ?? null
   const chosen = pinned ? rallies.find((r) => r.id === pinned.id) : undefined
-  if (!chosen) return latest
-  const done = chosen.point !== null && chosen.touches.every(isFilled)
-  return pinned?.stay || !done ? chosen : latest
+  return chosen && (pinned?.stay || !isConfirmed(chosen.touches)) ? chosen : (rallies.at(-1) ?? null)
 }
 
 const SIDE_SHORT: Record<Side, string> = { us: '自', opp: '相' }

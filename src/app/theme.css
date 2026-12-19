@@ -813,3 +813,34 @@ button {
     font-size: 28px;
   }
 }
+/* 詳細担当：1ラリーを並べて出す。予想は点線、確かめたものは実線。相手は赤い線 */
+.touch-list .touch-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-height: 44px;
+  padding: 2px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.touch-list .touch-tile.is-opp {
+  border-color: var(--bad);
+}
+.touch-list .touch-tile.needs-who > span:last-child {
+  font-weight: 700;
+  color: var(--bad);
+}
+.touch-list .touch-tile[aria-pressed='true'].needs-who > span:last-child {
+  color: inherit;
+}
+.is-detail small {
+  margin-left: 3px;
+  font-size: 10px;
+  opacity: 0.75;
+}
+.detail-ok {
+  min-height: 48px;
+  font-weight: 700;
+}
