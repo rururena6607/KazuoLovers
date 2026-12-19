@@ -14,7 +14,7 @@ import { playerColorMap } from '../../components/playerColors.ts'
 import type { OwnSide } from '../../components/wideCourt.ts'
 import { toggleServing, touchRalliesOf } from '../../lib/rally/index.ts'
 import ArrowPanel from './ArrowPanel.tsx'
-import { loadBestOf, saveBestOf, type BestOf } from './bestOf.ts'
+import { loadBestOf, nextBestOf, saveBestOf, type BestOf } from './bestOf.ts'
 import CourtSidePicker from './CourtSidePicker.tsx'
 import { flip, loadCourtSides, ownSideOf, saveCourtSides, type CourtSides } from './courtSide.ts'
 import DetailPanel from './DetailPanel.tsx'
@@ -361,8 +361,8 @@ export default function RecordScreen({
           <button
             type="button"
             className="btn btn-sm"
-            aria-label={`${bestOf}セットマッチ（押すと${bestOf === 3 ? 5 : 3}セットマッチに変える）`}
-            onClick={() => changeBestOf(bestOf === 3 ? 5 : 3)}
+            aria-label={`${bestOf}セットマッチ（押すと${nextBestOf(bestOf)}セットマッチに変える）`}
+            onClick={() => changeBestOf(nextBestOf(bestOf))}
           >
             {bestOf}セットマッチ
           </button>

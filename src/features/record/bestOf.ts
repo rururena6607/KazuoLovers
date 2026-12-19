@@ -1,11 +1,17 @@
-// 何セットマッチか（3 か 5）。最終セットの点数（FINAL_SET_POINTS）と、試合が終わったかを決めるのに使う。
+// 何セットマッチか（1・3・5）。最終セットの点数（FINAL_SET_POINTS）と、試合が終わったかを決めるのに使う。
 // セットは「次のセットへ」で1つずつ作るので、作ったセットの数からは決められない。
 // 試合（Match）にまだこの項目がないので、端末に試合ごとに保つ（#36 のレビューで、Match に足す案を出している）。
 
-export type BestOf = 3 | 5
+const CHOICES = [1, 3, 5] as const
+
+export type BestOf = (typeof CHOICES)[number]
 
 /** 高校の大会は3セットマッチが多い */
 export const DEFAULT_BEST_OF: BestOf = 3
+
+/** ボタンを押したときの次の値（1 → 3 → 5 → 1） */
+export const nextBestOf = (b: BestOf): BestOf =>
+  CHOICES[(CHOICES.indexOf(b) + 1) % CHOICES.length] ?? DEFAULT_BEST_OF
 
 const key = (matchId: string) => `kazuolovers.bestOf.${matchId}`
 
@@ -25,7 +31,8 @@ const browser = (): KeyValue | null => {
 
 export function loadBestOf(matchId: string, storage: KeyValue | null = browser()): BestOf {
   try {
-    return storage?.getItem(key(matchId)) === '5' ? 5 : DEFAULT_BEST_OF
+    const saved = storage?.getItem(key(matchId))
+    return CHOICES.find((c) => String(c) === saved) ?? DEFAULT_BEST_OF
   } catch {
     return DEFAULT_BEST_OF
   }

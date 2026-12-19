@@ -131,6 +131,12 @@ describe('setPointsOf / matchWinner', () => {
     expect(setPointsOf(3, 5, 25)).toBe(25)
     expect(setPointsOf(3, 3, 25)).toBe(15)
   })
+  it('1セットマッチは試合の点数のまま。1セット取ったら試合終了', () => {
+    expect(setPointsOf(1, 1, 25)).toBe(25)
+    expect(setPointsOf(1, 1, 15)).toBe(15)
+    expect(matchWinner([null], 1)).toBeNull()
+    expect(matchWinner(['opp'], 1)).toBe('opp')
+  })
   it('過半数のセットを取ったら勝敗が決まる', () => {
     expect(matchWinner(['us', 'us', 'us', null, null], 5)).toBe('us')
     expect(matchWinner(['us', 'opp', 'us', null, null], 5)).toBeNull()
