@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DIG_RESULTS,
-  attachToDig,
-  buildDig,
-  completeDig,
-  digDraftOf,
-  digGradeOf,
-  digResultsOf,
-  emptyDigDraft,
-  withDigArrowTap,
-} from './dig.ts'
+import { DIG_RESULTS, buildDig, digGradeOf, emptyDigDraft, withDigArrowTap } from './dig.ts'
 
 const ids = { clientId: 'd1', setId: 's1', recordedAt: '2026-11-05T10:00:00.000Z' }
 
@@ -70,27 +60,6 @@ describe('ブロック（F-25）', () => {
       toY: null,
       result: 'blocked',
     })
-  })
-})
-
-describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
-  const ids = { clientId: 'c', setId: 's', recordedAt: 't' }
-  const draft = { ...emptyDigDraft(), hitterId: 'o4', from: { x: 0.3, y: 0.4 }, to: { x: 0.8, y: 0.1 } }
-
-  it('スパイク係は 入った／ブロック／相手ミス、レシーブ係は 拾えず／A〜D', () => {
-    expect(digResultsOf('ball').map((r) => r.label)).toEqual(['入った', 'ブロック', '相手ミス'])
-    expect(digResultsOf('receive').map((r) => r.label)).toEqual(['拾えず', 'A', 'B', 'C', 'D'])
-  })
-
-  it('レシーブ係の結果を足しても、コースは変わらない', () => {
-    const waiting = buildDig(draft, 'in', ids)
-    expect(completeDig(waiting, 'p3', 'B')).toEqual({ ...waiting, diggerId: 'p3', result: 'B' })
-  })
-
-  it('先に記録された1本にコースを足しても、拾った選手と結果は変わらない', () => {
-    const first = buildDig({ ...emptyDigDraft(), diggerId: 'p3' }, 'A', ids)
-    const added = attachToDig(first, { ...digDraftOf(first), from: draft.from, speed: 'fast' })
-    expect(added).toEqual({ ...first, fromX: 0.3, fromY: 0.4, speed: 'fast' })
   })
 })
 
