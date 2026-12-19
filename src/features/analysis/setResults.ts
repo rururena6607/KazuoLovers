@@ -11,6 +11,8 @@ import {
 } from '../../contracts/index.ts'
 import { setWinner } from '../../lib/rally/index.ts'
 import { summaryOf } from '../../lib/stats/index.ts'
+import { NO_VALUE } from './format.ts'
+import { onlyTouches } from './touchView.ts'
 import { countCell, playerLabel, rateCell, type AnalysisData, type Cell } from './view.ts'
 
 const byTime = (a: PointRecord, b: PointRecord) => a.recordedAt.localeCompare(b.recordedAt)
@@ -89,7 +91,10 @@ export function setResults(matchId: string, data: AnalysisData): SetResultTable 
           rateCell(serve.efficiency, serve.attempts),
           rateCell(reception.successRate, reception.receptions),
           rateCell(attack.killRate, attack.attempts),
-          countCell(serve.misses + attackErrors),
+          // 矢印だけで記録したセットは、この表の指標（サーブ・レシーブ・アタックの記録）がない。0 と書かない
+          onlyTouches([set])
+            ? { text: NO_VALUE, reference: false, negative: false }
+            : countCell(serve.misses + attackErrors),
         ],
       }
     })
