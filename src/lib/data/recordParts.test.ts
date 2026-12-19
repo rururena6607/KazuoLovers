@@ -1,8 +1,8 @@
 // 2台が同じ1件に別々の項目を入れる（F-14、T-54）。完了条件：どちらの項目も残り、結果が in に戻らない。
 import { describe, expect, it } from 'vitest'
-import type { AnyRecord, OppAttackRecord, ReceptionRecord, RecordPart, SetRecords } from '../../contracts/index.ts'
+import type { AnyRecord, OppAttackRecord, ReceptionRecord, RecordPart, SetRecords, TouchRecord } from '../../contracts/index.ts'
 import { createFakeRecordRepository } from './fakeRecordRepository.ts'
-import { isWaiting, mergeSave } from './recordParts.ts'
+import { hasDetail, mergeSave, ownPartOf } from './recordParts.ts'
 import {
   createRecordRepository,
   memoryPendingStore,
@@ -56,8 +56,11 @@ function createServer() {
       const old = rows.get(rec.clientId)
       const full = toRow(rec)
       if (part && !old) return
-      if (old && (part || isWaiting(rec))) {
-        rows.set(rec.clientId, { table: old.table, row: { ...old.row, ...partRow(rec, part ?? 'ball') } })
+      const own = part ?? ownPartOf(rec)
+      if (old && own) {
+        // 詳細のない矢印は、行があれば何もしない（supabaseRecordStore と同じ）
+        if (!part && rec.kind === 'touch' && !hasDetail(rec)) return
+        rows.set(rec.clientId, { table: old.table, row: { ...old.row, ...partRow(rec, own) } })
       } else rows.set(rec.clientId, full)
       const now = rows.get(rec.clientId)
       if (now) for (const w of watchers) w.onRecord(recordFromRow(now.table, now.row))
@@ -72,6 +75,7 @@ function createServer() {
         const r = recordFromRow(table, row)
         if (r.kind === 'reception') out.receptions.push(r)
         if (r.kind === 'opp_attack') out.oppAttacks?.push(r)
+        if (r.kind === 'touch') out.touches?.push(r)
       }
       return out
     },
@@ -97,8 +101,91 @@ async function device(server: ReturnType<typeof createServer>, restored: Pending
   let sets: SetRecords[] = []
   repo.subscribe('m1', (s) => (sets = s))
   await tick()
-  return { repo, net, reception: () => sets[0]?.receptions[0], spike: () => sets[0]?.oppAttacks?.[0] }
+  return { repo, net, reception: () => sets[0]?.receptions[0], spike: () => sets[0]?.oppAttacks?.[0], touch: () => sets[0]?.touches?.[0] }
 }
+
+const arrow: TouchRecord = {
+  kind: 'touch',
+  clientId: 't1',
+  setId: 's1',
+  rallyId: 'rally1',
+  no: 2,
+  fromSide: 'us',
+  fromX: 0.3,
+  fromY: 0.7,
+  toSide: 'us',
+  toX: 0.6,
+  toY: 0.1,
+  playerId: null,
+  action: null,
+  serveType: null,
+  speed: null,
+  height: null,
+  grade: null,
+  toss: null,
+  recordedAt: '2026-12-19T10:00:00.000Z',
+}
+
+describe('矢印担当と詳細担当（F-28）', () => {
+  const detailed: TouchRecord = { ...arrow, playerId: 'p7', action: 'receive', grade: 'A' }
+
+  it('詳細担当の項目は両方の端末に出る。矢印担当が送り直しても消えない', async () => {
+    const server = createServer()
+    const a = await device(server)
+    const d = await device(server)
+    await a.repo.save(arrow)
+    expect(d.touch()).toEqual(arrow)
+    await d.repo.save(detailed, 'detail')
+    expect(a.touch()).toEqual(detailed)
+    // 届いたのに返事が来なかった矢印を、開き直したあとに送り直す
+    const again = await device(server, [{ type: 'save', rec: arrow }])
+    await again.repo.retry()
+    expect(server.get('t1')).toEqual(detailed)
+  })
+
+  it('入れた詳細は、あとから外せる', async () => {
+    const server = createServer()
+    const d = await device(server)
+    await d.repo.save(arrow)
+    await d.repo.save(detailed, 'detail')
+    await d.repo.save(arrow, 'detail')
+    expect(server.get('t1')).toEqual(arrow)
+    expect(d.touch()).toEqual(arrow)
+  })
+
+  it('電波がないあいだに矢印を作って詳細も足したら、つながったときに両方送る', async () => {
+    const server = createServer()
+    const d = await device(server)
+    d.net.online = false
+    await d.repo.save(arrow)
+    await d.repo.save(detailed, 'detail')
+    d.net.online = true
+    await d.repo.retry()
+    expect(server.get('t1')).toEqual(detailed)
+  })
+
+  it('「戻る」で消えた矢印に詳細を足しても、戻らない', async () => {
+    const server = createServer()
+    const a = await device(server)
+    const d = await device(server)
+    await a.repo.save(arrow)
+    await a.repo.remove('t1')
+    await d.repo.save(detailed, 'detail')
+    await tick()
+    expect(server.get('t1')).toBeNull()
+    expect(d.touch()).toBeUndefined()
+  })
+
+  it('touches の列と行がそろっていて、元に戻せる', () => {
+    const { table, row } = toRow(detailed)
+    expect(table).toBe('touches')
+    expect(Object.keys(row)).toEqual(COLUMNS.touches.split(','))
+    expect(recordFromRow(table, row)).toEqual(detailed)
+    expect(partRow(detailed, 'detail')).toEqual({
+      player_id: 'p7', action: 'receive', serve_type: null, speed: null, height: null, grade: 'A', toss: null,
+    })
+  })
+})
 
 describe('2台で同じ1件に入れる', () => {
   it('レシーブ係の結果のあとにサーブ係が速さを足しても、どちらも残る', async () => {
