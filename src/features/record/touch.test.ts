@@ -8,7 +8,7 @@ import {
   buildTouch,
   currentTouch,
   directionText,
-  isFilled,
+  isConfirmed,
   lastStepOf,
   openRallyOf,
   shownRally,
@@ -82,47 +82,51 @@ describe('actionChoices（何を）', () => {
   })
 })
 
-describe('withDetail・isFilled（どうやったか）', () => {
+describe('withDetail（どうやったか）', () => {
   const [serve, oppTouch] = play() as [TouchRecord, TouchRecord]
-  it('サーブの選手を選ぶと、いつもの種類が入る。速さを入れたら終わり', () => {
+  it('サーブの選手を選ぶと、いつもの種類が入る', () => {
     const who = withDetail(serve, { playerId: 'p7' }, DEMO_PLAYERS)
     expect(who).toMatchObject({ action: 'serve', serveType: 'jump' })
-    expect(isFilled(who)).toBe(false)
-    expect(isFilled(withDetail(who, { speed: 'fast' }, DEMO_PLAYERS))).toBe(true)
+    expect(withDetail(who, { speed: 'fast' }, DEMO_PLAYERS)).toMatchObject({ playerId: 'p7', serveType: 'jump', speed: 'fast' })
   })
-  it('相手の矢印には選手を入れず、選手なしで終わる', () => {
+  it('相手の矢印には選手を入れない', () => {
     const t = withDetail(oppTouch, { playerId: 'p7', action: 'receive', grade: 'B' }, DEMO_PLAYERS)
-    expect(t.playerId).toBeNull()
-    expect(isFilled(t)).toBe(true)
+    expect(t).toMatchObject({ playerId: null, action: 'receive', grade: 'B' })
   })
   it('動作を選び直したら、合わない評価は空に戻す', () => {
     const own = { ...oppTouch, fromSide: 'us' as const, playerId: 'p1' }
     const spike = withDetail(own, { action: 'spike', speed: 'fast', height: 'high' }, DEMO_PLAYERS)
-    expect(isFilled(spike)).toBe(true)
+    expect(spike).toMatchObject({ speed: 'fast', height: 'high' })
     const toss = withDetail(spike, { action: 'toss' }, DEMO_PLAYERS)
     expect(toss).toMatchObject({ action: 'toss', speed: null, height: null, toss: null })
-    expect(isFilled(withDetail(toss, { toss: 'bad' }, DEMO_PLAYERS))).toBe(true)
+    expect(withDetail(toss, { toss: 'bad' }, DEMO_PLAYERS).toss).toBe('bad')
     // ブロック・返球は評価なし
-    expect(isFilled(withDetail(own, { action: 'block' }, DEMO_PLAYERS))).toBe(true)
+    expect(withDetail(spike, { action: 'block', grade: 'A', toss: 'good' }, DEMO_PLAYERS)).toMatchObject({
+      speed: null, height: null, grade: null, toss: null,
+    })
   })
 })
 
 describe('詳細を入れる矢印とラリーの選び方', () => {
   const [t1, t2, t3] = play() as [TouchRecord, TouchRecord, TouchRecord]
-  const f1 = withDetail(t1, { playerId: 'p7', speed: 'fast' }, DEMO_PLAYERS)
-  it('まだの矢印を順に出す。入れ終わったら次へ、自分で選んだ矢印はそのまま', () => {
-    expect(currentTouch([t1, t2], null)).toBe(t1)
-    expect(currentTouch([f1, t2, t3], { id: 't1', stay: false })).toBe(t2)
-    expect(currentTouch([f1, t2, t3], { id: 't1', stay: true })).toBe(f1)
-    // 次の矢印がまだなら、そのまま待つ
-    expect(currentTouch([f1], { id: 't1', stay: false })).toBe(f1)
+  const needs = (...ids: string[]) => (t: TouchRecord) => ids.includes(t.clientId)
+  it('「誰が」が要る矢印を順に出す。自分で選んだ矢印はそのまま', () => {
+    expect(currentTouch([t1, t2, t3], null, needs('t1', 't3'))).toBe(t1)
+    expect(currentTouch([t1, t2, t3], { id: 't1', stay: false }, needs('t3'))).toBe(t3)
+    expect(currentTouch([t1, t2, t3], { id: 't2', stay: true }, needs('t3'))).toBe(t2)
+    // あとになければ、飛ばした前の矢印に戻る
+    expect(currentTouch([t1, t2, t3], { id: 't3', stay: false }, needs('t1'))).toBe(t1)
+    // 全部入ったら動かない
+    expect(currentTouch([t1, t2, t3], { id: 't2', stay: false }, needs())).toBe(t2)
     // 選んでいた矢印が「戻る」で消えた
-    expect(currentTouch([f1, t2], { id: 't3', stay: true })).toBe(t2)
+    expect(currentTouch([t1, t2], { id: 't3', stay: true }, needs())).toBe(t2)
   })
-  it('入力の途中のラリーは、次のラリーが始まっても切り替えない。入れ終わったら最新へ', () => {
+  it('確かめていないラリーは、次のラリーが始まっても切り替えない。OK のあとは最新へ', () => {
+    const ok = (t: TouchRecord): TouchRecord => ({ ...t, action: 'dig' })
     const next: TouchRally = { id: 'r2', touches: [{ ...t1, clientId: 'n1', rallyId: 'r2' }], point: null }
-    const half: TouchRally = { id: 'r1', touches: [f1, t2], point: point('t2', 2) }
-    const full: TouchRally = { id: 'r1', touches: [f1], point: point('t1', 1) }
+    const half: TouchRally = { id: 'r1', touches: [ok(t1), t2], point: point('t2', 2) }
+    const full: TouchRally = { id: 'r1', touches: [ok(t1), ok(t2)], point: point('t2', 2) }
+    expect([isConfirmed(half.touches), isConfirmed(full.touches)]).toEqual([false, true])
     expect(shownRally([half, next], null)).toBe(next)
     expect(shownRally([half, next], { id: 'r1', stay: false })).toBe(half)
     expect(shownRally([full, next], { id: 'r1', stay: false })).toBe(next)
