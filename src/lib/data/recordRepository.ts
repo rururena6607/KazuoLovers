@@ -17,7 +17,8 @@ import { emptySetRecords } from './recordRows.ts'
 export interface RemoteRecordStore {
   /**
    * 同じ clientId は上書きする。part があれば、すでにある行のその係の項目だけを書き換える（行がなければ何もしない）。
-   * レシーブ待ち（isWaiting）は、行があれば打った側の項目だけを書き換える
+   * レシーブ待ち（isWaiting）は、行があれば打った側の項目だけを書き換える。
+   * 矢印（F-28）は、行があれば、入っている詳細だけを書き換える
    */
   upsert(rec: AnyRecord, part?: RecordPart): Promise<void>
   remove(clientId: string): Promise<void>
@@ -80,7 +81,7 @@ const without = <T extends { clientId: string }>(list: T[], clientId: string) =>
 
 const findRecord = (sets: readonly SetRecords[], clientId: string): AnyRecord | undefined => {
   for (const s of sets) {
-    for (const list of [s.serves, s.receptions, s.attacks, s.oppAttacks ?? [], s.points]) {
+    for (const list of [s.serves, s.receptions, s.attacks, s.oppAttacks ?? [], s.touches ?? [], s.points]) {
       const found = list.find((r) => r.clientId === clientId)
       if (found) return found
     }
@@ -116,6 +117,7 @@ function applyOp(sets: SetRecords[], op: Op): SetRecords[] | null {
     receptions: without(s.receptions, clientId),
     attacks: without(s.attacks, clientId),
     oppAttacks: without(s.oppAttacks ?? [], clientId),
+    touches: without(s.touches ?? [], clientId),
     points: without(s.points, clientId),
   }))
   if (op.type === 'remove') return removed
@@ -134,6 +136,9 @@ function applyOp(sets: SetRecords[], op: Op): SetRecords[] | null {
       break
     case 'opp_attack':
       target.oppAttacks = [...(target.oppAttacks ?? []), rec].sort(byTime)
+      break
+    case 'touch':
+      target.touches = [...(target.touches ?? []), rec].sort(byTime)
       break
     case 'point':
       target.points = [...target.points, rec].sort(byTime)

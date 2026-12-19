@@ -8,6 +8,7 @@ import type {
   ReceptionRecord,
   RecordPart,
   ServeRecord,
+  TouchRecord,
 } from './records.ts'
 
 export interface SetRecords {
@@ -17,6 +18,8 @@ export interface SetRecords {
   attacks: AttackRecord[]
   /** 相手のスパイクと自チームのレシーブ。古いデータ・フェイクでは未設定のことがある */
   oppAttacks?: OppAttackRecord[]
+  /** 矢印（F-28）。古いデータ・フェイクでは未設定のことがある */
+  touches?: TouchRecord[]
   points: PointRecord[]
 }
 
@@ -38,8 +41,9 @@ export interface RecordRepository {
   /**
    * 保存する。送れなくても失敗にせず、送信待ちに残す。同じ clientId は上書きする。
    * part を渡すと、すでにある記録のその係の項目だけを書き換え、ほかの係の項目には触れない
-   * （相手のサーブ・相手のスパイクだけ。F-14「ほかの係の項目を消さない」）。
-   * レシーブ待ち（result が in）の保存は、もう結果が入っている記録をレシーブ待ちに戻さない
+   * （相手のサーブ・相手のスパイク・矢印だけ。F-14・F-28「ほかの係の項目を消さない」）。
+   * レシーブ待ち（result が in）の保存は、もう結果が入っている記録をレシーブ待ちに戻さない。
+   * 詳細がまだない矢印の保存（送り直しなど）は、もう入っている詳細を消さない
    */
   save(rec: AnyRecord, part?: RecordPart): Promise<void>
   remove(clientId: string): Promise<void>

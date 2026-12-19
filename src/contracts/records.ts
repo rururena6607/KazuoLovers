@@ -139,6 +139,8 @@ export type PointCause =
   | 'opp_kill' // 相手のアタック決定（拾えず失点）
   | 'opp_attack_error' // 相手のアタックミス（自チームの得点）
   | 'opp_blocked' // 相手のアタックを自チームがブロック（自チームの得点。blocked は自チームの被ブロック）
+  | 'touch' // ラリーの最後の矢印から自動で決まった（F-28）
+  | 'foul' // 反則のボタン（F-28。ネットタッチ・4回タッチ・ローテーションのミスなど）
   | 'manual' // 得点の数字をタップ
 
 /** 1点ずつの得点 */
@@ -148,7 +150,7 @@ export interface PointRecord {
   setId: string
   side: Side
   cause: PointCause
-  /** 元になったサーブ・レシーブ・アタックの clientId。manual なら null */
+  /** 元になったサーブ・レシーブ・アタックの clientId。矢印のラリーなら、最後の矢印の clientId。どれもなければ null */
   sourceId: string | null
   /** その1点が入ったあとの得点 */
   ourScore: number
@@ -157,11 +159,57 @@ export interface PointRecord {
 }
 
 /**
- * 2人で1件を入れる記録（相手のサーブ・相手のスパイク）の、係ごとの項目（F-14、6 章「係の順番」）。
- * ball＝打った側（サーブ係・スパイク係。誰が・種類・打った位置・速さ・コース）、
- * receive＝受けた側（レシーブ係。受けた選手・受けた位置・結果）
+ * ボールに触った1回で何をしたか（F-28）。serve はラリーの最初の矢印だけ。
+ * return＝返球（スパイク・フェイント以外で相手コートに返した）
  */
-export type RecordPart = 'ball' | 'receive'
+export type TouchAction = 'serve' | 'spike' | 'feint' | 'return' | 'block' | 'receive' | 'dig' | 'toss'
+
+/** トスの評価。良い・悪いの 2 段階 */
+export type TossQuality = 'good' | 'bad'
+
+/**
+ * ボールに触った1回＝矢印1本（F-28）。始点は触った位置、終点はボールが次に行った位置。
+ * 矢印担当が始点・終点までを作り、詳細担当があとから誰が・何を・どうやったかを足す（RecordPart の detail）。
+ * 座標は、どちらのコートか（fromSide・toSide）と、そのコートでの位置。アウトは範囲外（例：1.1）
+ */
+export interface TouchRecord {
+  kind: 'touch'
+  clientId: string
+  setId: string
+  /** 同じラリーの矢印で同じ値（UUID） */
+  rallyId: string
+  /** ラリーの中で何本目か。1 から。1 本目がサーブ */
+  no: number
+  /** 触ったチーム（始点のあるコート） */
+  fromSide: Side
+  fromX: number
+  fromY: number
+  /** 終点のあるコート。アウトなら、どちらのコートの外か */
+  toSide: Side
+  toX: number
+  toY: number
+  /** 触った自チームの選手（players の id）。相手の矢印では、いつも null */
+  playerId: string | null
+  action: TouchAction | null
+  /** サーブのときだけ */
+  serveType: ServeType | null
+  /** サーブ（速い・遅い）と、スパイク・フェイント（強打・軟打）のときだけ */
+  speed: Speed | null
+  /** スパイク・フェイントの打点 */
+  height: Height | null
+  /** レシーブ・ディグの評価 */
+  grade: Grade | null
+  /** トスの評価 */
+  toss: TossQuality | null
+  recordedAt: string
+}
+
+/**
+ * 2人で1件を入れる記録の、係ごとの項目（F-14・F-28）。
+ * ball＝打った側（誰が・種類・打った位置・速さ・コース）、receive＝受けた側（受けた選手・受けた位置・結果）：相手のサーブ・相手のスパイク。
+ * detail＝詳細担当の項目（誰が・何を・どうやったか）：矢印（TouchRecord）
+ */
+export type RecordPart = 'ball' | 'receive' | 'detail'
 
 export type PlayRecord = ServeRecord | ReceptionRecord | AttackRecord | OppAttackRecord
-export type AnyRecord = PlayRecord | PointRecord
+export type AnyRecord = PlayRecord | TouchRecord | PointRecord

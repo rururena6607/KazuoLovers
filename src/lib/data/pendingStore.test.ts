@@ -165,7 +165,7 @@ describe('送信待ちを端末に残す', () => {
 
 describe('isPendingOp（IndexedDB から読むときの確認）', () => {
   // 記録の種類ごとに 1 つずつ。AnyRecord の種類が増えたら、ここも足す（型で漏れを検出する）
-  const kinds: Record<AnyRecord['kind'], true> = { serve: true, reception: true, attack: true, opp_attack: true, point: true }
+  const kinds: Record<AnyRecord['kind'], true> = { serve: true, reception: true, attack: true, opp_attack: true, touch: true, point: true }
 
   it('すべての記録の種類の送信待ちを読む（相手のスパイクを読み飛ばして、開き直すと消えることがないように）', () => {
     for (const kind of Object.keys(kinds)) {

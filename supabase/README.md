@@ -43,6 +43,14 @@ Supabase CLI を入れていなくても、ダッシュボードの SQL Editor �
 
 流したあと、`tests/rls_check_opp_attacks.sql` を貼って「Run」を押し、`T-48 OK` と出ることを確かめる（この SQL の確認も入っている。最後に rollback する）。
 
+## 矢印の記録（T-58）
+
+`migrations/20261219000000_touches.sql` を1回流す。矢印の表 `touches` を作り、`points.cause` に `touch`・`foul` を足す。**既存の記録は変えない・消さない。**
+
+**アプリを配る（main をマージする）前に流す。** 流す前に配ると、アプリが `touches` を読もうとして、**記録の読み込みがすべて失敗する**。先に流しておいても、いまのアプリはそのまま動く。
+
+流したあと、`tests/rls_check_touches.sql` を貼って「Run」を押し、`T-58 OK` と出ることを確かめる（最後に rollback する）。
+
 ## 招待コードでの参加（T-43）
 
 `migrations/20261112000000_invite_code.sql` を1回流し、続けて `migrations/20261112010000_invite_code_fix.sql`（直し：記録のあるチームを消せなかった、など）と `migrations/20261112020000_invite_code_block.sql`（ただ一人の管理者は、ほかに部員がいるチームから移れない）を、この順に1回ずつ流す。**アプリを配る（main をマージする）前に流す。** 流す前に配ると、管理画面の招待コードと参加が「見つからない関数」のエラーになる（ほかの画面は動く）。
