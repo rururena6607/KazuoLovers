@@ -4,10 +4,10 @@ import type { MatchContext } from '../../contracts/index.ts'
 import { createDemoBackend } from '../../app/backend.ts'
 import { DEMO_MATCH, DEMO_PLAYERS, DEMO_SETS } from './demo.ts'
 import RecordScreen from './RecordScreen.tsx'
+import { saveCourtSides } from './courtSide.ts'
 import { saveRole, type RecordRole } from './role.ts'
 
-// 同時記録の担当（F-14）：係の端末は自分の入力欄だけを出し、自分の番でなければ案内を出す。
-// 記録のない第1セットは自チームのサーブから始まる（ラリー中ではない）
+// 同時記録の担当（F-14・F-28）：担当ごとの画面が出る
 
 const ctx: MatchContext = {
   match: DEMO_MATCH,
@@ -20,8 +20,9 @@ const ctx: MatchContext = {
 const data = new Map<string, string>()
 const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) }
 
-const render = (role: RecordRole) => {
+const render = (role: RecordRole, sideChosen = true) => {
   saveRole(role, storage)
+  if (sideChosen) saveCourtSides(DEMO_MATCH.id, { 1: 'left' }, storage)
   const original = globalThis.localStorage
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
   try {
@@ -33,42 +34,37 @@ const render = (role: RecordRole) => {
   }
 }
 
-/** 自分の番でないときの案内を出しているか（案内は番のときは描かない） */
-const visibleWaiting = (html: string) => html.includes('class="role-waiting"')
-
 afterEach(() => data.clear())
 
 /** 得点のボタンが押せないか */
 const scoreLocked = (html: string) => (html.match(/class="score" disabled=""/g) ?? []).length
 
-describe('RecordScreen（得点の ＋1・−1）', () => {
-  it('すべて・スパイク係は押せる', () => {
-    expect(scoreLocked(render('all'))).toBe(0)
-    expect(scoreLocked(render('rally'))).toBe(0)
-  })
-
-  it('サーブ係・レシーブ係は見るだけ（2台で押して2点にならないように）', () => {
-    expect(scoreLocked(render('serve'))).toBe(2)
-    expect(scoreLocked(render('reception'))).toBe(2)
-  })
-})
-
-describe('RecordScreen（同時記録の担当）', () => {
-  it('すべて：案内は出さない', () => {
+describe('RecordScreen（担当ごとの画面）', () => {
+  it('すべて：今までの入力欄。得点を押せる', () => {
     const html = render('all')
     expect(html).toContain('<option value="all" selected="">すべて</option>')
-    expect(visibleWaiting(html)).toBe(false)
+    expect(html).toContain('role="group" aria-label="サーブ権"')
+    expect(html).not.toContain('ラリー終了')
+    expect(scoreLocked(html)).toBe(0)
   })
 
-  it('サーブ係：自チームのサーブなので入力欄を出し、案内は出さない', () => {
-    expect(visibleWaiting(render('serve'))).toBe(false)
+  it('矢印担当：コート図とラリー終了のボタン。得点を押せる', () => {
+    const html = render('arrow')
+    expect(html).toContain('サーブを打った位置をタップ')
+    expect(html).toContain('ラリー終了')
+    expect(html).not.toContain('role="group" aria-label="サーブ権"')
+    expect(scoreLocked(html)).toBe(0)
   })
 
-  it('レシーブ係：自チームのサーブなので「サーブ係が記録します」と案内する', () => {
-    expect(render('reception')).toContain('サーブ係が記録します')
+  it('詳細担当：矢印がまだなければ案内。得点は見るだけ', () => {
+    const html = render('detail')
+    expect(html).toContain('矢印を待っています')
+    expect(scoreLocked(html)).toBe(2)
   })
 
-  it('スパイク係：ラリー前なので「ラリーが始まると入力欄が出ます」と案内する', () => {
-    expect(render('rally')).toContain('ラリーが始まると入力欄が出ます')
+  it('コートの左右をまだ選んでいなければ、先に聞く（すべてでは聞かない）', () => {
+    expect(render('arrow', false)).toContain('自チームのコートは、どちら側ですか')
+    data.clear()
+    expect(render('all', false)).not.toContain('どちら側ですか')
   })
 })

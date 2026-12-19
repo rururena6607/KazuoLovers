@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   MatchContext,
-  OppAttackRecord,
   OpponentPlayer,
   PlayRecord,
-  ReceptionRecord,
-  RecordPart,
+  PointCause,
   RecordRepository,
   RoleChannel,
   SetRecords,
@@ -13,28 +11,22 @@ import type {
 } from '../../contracts/index.ts'
 import { colSplitsOf, type ColSplits } from '../../components/courtGeometry.ts'
 import { playerColorMap } from '../../components/playerColors.ts'
-import { toggleServing } from '../../lib/rally/index.ts'
+import type { OwnSide } from '../../components/wideCourt.ts'
+import { toggleServing, touchRalliesOf } from '../../lib/rally/index.ts'
+import ArrowPanel from './ArrowPanel.tsx'
 import { loadBestOf, saveBestOf, type BestOf } from './bestOf.ts'
+import CourtSidePicker from './CourtSidePicker.tsx'
+import { flip, loadCourtSides, ownSideOf, saveCourtSides, type CourtSides } from './courtSide.ts'
+import DetailPanel from './DetailPanel.tsx'
 import { describeEntry, entriesOf, idsToRemove, relinkAttacks, type Entry } from './history.ts'
 import { newIds, noteLatestRecordedAt } from './ids.ts'
 import { prevReceptionOf, rallyTurnOf } from './attack.ts'
 import DigPanel from './DigPanel.tsx'
-import OppServePanel from './OppServePanel.tsx'
 import RallyPanel from './RallyPanel.tsx'
 import { recentServeMarks } from './recentMarks.ts'
 import ReceptionPanel from './ReceptionPanel.tsx'
 import RecordList from './RecordList.tsx'
-import {
-  ROLES,
-  canEditScore,
-  conflictText,
-  earlyPanelOf,
-  loadRole,
-  saveRole,
-  visiblePanel,
-  waitingText,
-  type RecordRole,
-} from './role.ts'
+import { ROLES, canEditScore, conflictText, loadRole, saveRole, type RecordRole } from './role.ts'
 import { isScrimmage, notInTeamB, oppLabelOf } from './scrimmage.ts'
 import ScoreButton from './ScoreButton.tsx'
 import {
@@ -50,6 +42,7 @@ import {
   type ServingOverride,
 } from './score.ts'
 import ServePanel from './ServePanel.tsx'
+import { openRallyOf } from './touch.ts'
 import { useMatchRecords } from './useMatchRecords.ts'
 
 // 記録画面（要件定義書 6 章「画面の要素」）。管理画面で選んだ試合（ctx）を記録する。
@@ -76,17 +69,12 @@ type RallyTab = 'attack' | 'dig' | 'serve' | null
 
 const hasRecords = (r: SetRecords | undefined): boolean =>
   !!r &&
-  r.serves.length + r.receptions.length + r.attacks.length + (r.oppAttacks?.length ?? 0) + r.points.length > 0
+  r.serves.length + r.receptions.length + r.attacks.length + r.points.length > 0 ||
+  (r?.oppAttacks?.length ?? 0) + (r?.touches?.length ?? 0) > 0
 
 /** その1本を入力した欄（サーブ＝自チームのサーブ、レシーブ＝相手のサーブ） */
 const panelOf = (rec: PlayRecord): Side | null =>
   rec.kind === 'serve' ? 'us' : rec.kind === 'reception' ? 'opp' : null
-
-/** サーブ係・スパイク係の項目が何も入っていないか（レシーブ係が先に記録した1本を見分ける） */
-const noServeInfo = (r: ReceptionRecord): boolean =>
-  r.oppServerId === null && r.oppServeType === null && !r.oppServeSpeed && (r.oppServeFromX ?? null) === null
-const noSpikeInfo = (r: OppAttackRecord): boolean =>
-  r.hitterId === null && r.fromX === null && r.toX === null && r.speed === null
 
 /** 付け足しができる1本か（サーブは A〜D のときだけ受けた相手を付け足せる） */
 const canAttach = (rec: PlayRecord): boolean =>
@@ -116,15 +104,13 @@ export default function RecordScreen({
   }
   const [creatingSet, setCreatingSet] = useState(false)
 
-  /** この端末の担当（F-14、T-42）。2〜3台で同じ試合を記録するときに分ける */
+  /** この端末の担当（F-14・F-28）。2台で同じ試合を記録するときに分ける */
   const [role, setRole] = useState<RecordRole>(() => loadRole())
   const changeRole = (r: RecordRole) => {
     setRole(r)
     saveRole(r)
     // 付け足しで出していた欄はやめ、サーブ権の側に戻す
     setView(null)
-    setEarly(null)
-    setAttach(null)
   }
   /** 同じ試合を開いているほかの端末の担当（F-14 の二重記録の注意）。repo が対応していなければ空 */
   const [otherRoles, setOtherRoles] = useState<readonly string[]>([])
@@ -161,12 +147,8 @@ export default function RecordScreen({
    */
   const [rallyChoice, setRallyChoice] = useState<{ after: string; tab: RallyTab } | null>(null)
 
-  /** レシーブ係が「先に記録する」を押したときの、最後の1本と得点の数（どちらかが進んだら終わり） */
-  const [early, setEarly] = useState<string | null>(null)
-  /** 打った側の項目を足す・足さないと自分で選んだ1本（サーブ係・スパイク係） */
-  const [attach, setAttach] = useState<{ id: string; on: boolean } | null>(null)
-  /** この端末で保存した1本。ほかの係が先に記録した1本と見分ける */
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set())
+  /** 自チームのコートが左か右か（F-28）。セットごとに端末に覚える */
+  const [courtSides, setCourtSides] = useState<CourtSides>(() => loadCourtSides(match.id))
 
   const recordsOf = (setId: string) => sets.find((s) => s.setId === setId)
   // いまのセットは記録から決める（記録がある最後のセット）。画面を開き直しても第1セットに戻らない
@@ -208,11 +190,22 @@ export default function RecordScreen({
   /** このセットの直前のサーブの着弾点（F-22「記録画面は直前の数本」） */
   const recentMarks = recentServeMarks(records?.serves ?? [], ctx.players, colors)
   const points = records?.points ?? []
+  const touches = records?.touches ?? []
+  const rallies = touchRalliesOf(touches, points)
+  const ownSide = ownSideOf(courtSides, set.setNo)
+  const chooseSide = (side: OwnSide) => {
+    const next = { ...courtSides, [set.setNo]: side }
+    setCourtSides(next)
+    saveCourtSides(match.id, next)
+  }
   const plays: PlayRecord[] = records
     ? [...records.serves, ...records.receptions, ...records.attacks, ...(records.oppAttacks ?? [])]
     : []
   // この端末で切り替えていなければ、得点がないうちは最初の1本からサーブ権を決める（ほかの端末で切り替えた分も分かる）
-  const startServing = points.length === 0 ? startServingOf(records?.serves ?? [], records?.receptions ?? []) : null
+  const startServing =
+    points.length === 0
+      ? (touches[0]?.fromSide ?? startServingOf(records?.serves ?? [], records?.receptions ?? []))
+      : null
   const state = rallyStateOf(
     points,
     override?.setId === set.id ? override : startServing ? { serving: startServing, atPoints: 0 } : null,
@@ -229,41 +222,12 @@ export default function RecordScreen({
     : null
   const shown = view ?? state.serving
   const rally = inRally(lastPlay, points)
-  const latestAt = latestOf<{ recordedAt: string }>(lastPlay ? [lastPlay] : [], points)?.recordedAt ?? null
+  const latestAt = latestOf<{ recordedAt: string }>(lastPlay ? [lastPlay] : [], touches, points)?.recordedAt ?? null
   useEffect(() => {
     noteLatestRecordedAt(latestAt)
     return () => noteLatestRecordedAt(null)
   }, [latestAt])
 
-  /**
-   * レシーブ係の結果を待っている1本（6 章「係の順番」）。そのあとにサーブや次の1本が始まっていたら待たない。
-   * 待つあいだにスパイク係がアタックを先に記録しても、レシーブ係は結果を足せる
-   */
-  const lastBall = records
-    ? latestOf<PlayRecord>(records.serves, records.receptions, records.oppAttacks ?? [])
-    : null
-  const waitingReception = lastBall?.kind === 'reception' && lastBall.result === 'in' ? lastBall : null
-  const waitingSpike = lastBall?.kind === 'opp_attack' && lastBall.result === 'in' ? lastBall : null
-  const waitingRec = waitingReception ?? waitingSpike
-  const waiting = waitingRec && (role === 'reception' || (rally && waitingRec === lastPlay)) ? waitingRec.kind : null
-  const progress = `${lastPlay?.clientId ?? ''}:${points.length}`
-
-  /** サーブ係が任意項目を足す1本：いまのラリーの相手のサーブか、すぐに終わった直前の1本（自分で選んだとき・先に記録されたとき） */
-  const rallyServe = rally && lastBall ? (records?.receptions.at(-1) ?? null) : null
-  const currentServe =
-    rallyServe && rallyServe.recordedAt > (points.at(-1)?.recordedAt ?? '') ? rallyServe : null
-  const endedServe = !rally && lastPlay?.kind === 'reception' ? lastPlay : null
-  const attachEnded =
-    endedServe !== null &&
-    (attach?.id === endedServe.clientId ? attach.on : !touched.has(endedServe.clientId) && noServeInfo(endedServe))
-  const serveTarget = currentServe ?? (attachEnded ? endedServe : null)
-
-  /** スパイク係がコースを足せる1本：結果待ちの1本か、レシーブ係が先に記録した直前の1本 */
-  const lastSpike = lastPlay?.kind === 'opp_attack' ? lastPlay : null
-  const attachSpike = lastSpike !== null && attach?.id === lastSpike.clientId && attach.on
-  const spikeUnclaimed =
-    lastSpike !== null && lastSpike.result !== 'in' && !touched.has(lastSpike.clientId) && noSpikeInfo(lastSpike)
-  const spikeTarget = role === 'rally' && (attachSpike || waitingSpike === lastSpike) ? lastSpike : null
   /**
    * 相手が打ってくる番か。自チームのサーブのあとはアタック欄を閉じておき（部活フィードバック）、
    * 代わりに相手のスパイクの欄（F-25）を開く。拾ったら（A〜D）自チームの番になりアタック欄が開く
@@ -277,59 +241,37 @@ export default function RecordScreen({
         : 'dig'
   /** 押したタブを開く。開いているタブを押し直したら閉じる */
   const openRallyTab = (tab: Exclude<RallyTab, null>) => {
-    // スパイク係は欄を閉じられない（閉じても攻撃している側の欄が出る）ので、押し直しても開いたままにする
-    const close = tab === rallyTab && role !== 'rally'
-    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: close ? null : tab })
+    if (lastPlay) setRallyChoice({ after: lastPlay.clientId, tab: tab === rallyTab ? null : tab })
   }
-  /** 出す入力欄。担当（role.ts）とラリーの状態から決める */
-  const panelState = {
-    role,
-    showList,
-    rally,
-    rallyTab,
-    turn,
-    shown,
-    waiting,
-    tabChosen: lastPlay !== null && rallyChoice?.after === lastPlay.clientId,
-    early: early === progress,
-    attaching: role === 'rally' ? attachSpike : role === 'reception' && view === 'opp',
-  }
-  const panel = visiblePanel(panelState)
-  const canStartEarly = role === 'reception' && panel === 'none' && earlyPanelOf(panelState) !== null
-  const showAttack = panel === 'attack'
-  const showDig = panel === 'dig' || panel === 'digResult'
+  const showAttack = rally && !showList && rallyTab === 'attack'
+  const showDig = rally && !showList && rallyTab === 'dig'
   /** ラリー中の欄（アタック・相手のスパイク）を出しているあいだは、サーブ・レシーブの欄を隠す */
   const showRallyInput = showAttack || showDig
 
-  const savePlay = (rec: PlayRecord, part?: RecordPart) => {
+  const savePlay = (rec: PlayRecord) => {
     setSaveError(null)
-    const before = plays.find((p) => p.clientId === rec.clientId)
-    /** レシーブ係がレシーブ待ちの1本に結果を足した */
-    const completed = part === 'receive' && before !== undefined && before === waitingRec
-    save(rec, part)
-    setTouched((t) => (t.has(rec.clientId) ? t : new Set(t).add(rec.clientId)))
-    // 終わった1本に足しているあいだは、その欄を開いておく。いまのラリーの1本なら、終わったら次の入力に進む
-    if (part === 'ball' && (rec.clientId === endedServe?.clientId || attachSpike)) setAttach({ id: rec.clientId, on: true })
+    const before = plays.some((p) => p.clientId === rec.clientId)
+    save(rec)
     if (rec.kind !== 'attack') setLastSaved(rec)
-    if (completed) {
-      // 結果より先にアタックが記録されていたら、前のレシーブの評価を付け直す
-      for (const a of relinkAttacks(plays.map((p) => (p.clientId === rec.clientId ? rec : p)))) save(a)
-      // 待つあいだに得点が入っていたら（数字のタップなど）、このラリーの得点はもうあるので足さない
-      if (points.some((p) => p.recordedAt > rec.recordedAt)) return
-    }
     // 付け足し（同じ clientId の上書き）では得点を足さない（−1 で消した得点が戻らないように）
-    if (before && !completed) return
-    // state・plays は保存した記録を通知を待たずに重ねたもの（useMatchRecords）なので、続けて押しても古くならない
+    if (before) return
+    // state は保存した記録を通知を待たずに重ねたもの（useMatchRecords）なので、続けて押しても古くならない
     const pt = autoPoint(rec, state, points, newIds())
     // セットが終わったあとは得点を足さない（26-23 を作らない。lib/rally の applyPointInSet と同じ考え）
     if (pt && !winner) save(pt)
     setView(null)
   }
 
-  const plus = (side: Side) => {
+  const addPoint = (side: Side, cause: PointCause, sourceId: string | null) => {
     if (winner) return
     setSaveError(null)
-    save(makePoint(state, side, 'manual', null, { ...newIds(), setId: set.id }))
+    save(makePoint(state, side, cause, sourceId, { ...newIds(), setId: set.id }))
+  }
+
+  const plus = (side: Side) => {
+    // 矢印のラリーの途中で押したら、そのラリーの得点にする（次の矢印は新しいラリーのサーブになる）
+    const open = role === 'arrow' ? openRallyOf(rallies) : null
+    addPoint(side, 'manual', open?.touches.at(-1)?.clientId ?? null)
     setView(null)
   }
 
@@ -362,8 +304,7 @@ export default function RecordScreen({
 
   /** 評価の修正。直後のアタックの prevReception も付け直す */
   const editEntry = (entry: Entry) => {
-    // 相手のサーブ・スパイクは評価だけを直す（ほかの係が同時に足した項目を消さない。F-14）
-    save(entry, entry.kind === 'reception' || entry.kind === 'opp_attack' ? 'receive' : undefined)
+    save(entry)
     if (entry.kind === 'point') return
     for (const a of relinkAttacks(plays.map((p) => (p.clientId === entry.clientId ? entry : p)))) save(a)
   }
@@ -405,17 +346,12 @@ export default function RecordScreen({
       ? panelOf(lastSaved)
       : null
 
-  const attachText = attachSide === 'us' ? 'サーブ' : role === 'serve' ? '相手のサーブ' : 'レシーブ'
-  /** 係の端末では、付け足せるときだけボタンを出す */
-  const canOpenAttach =
-    attachSide !== null &&
-    (role === 'reception'
-      ? panel === 'none'
-      : attachSide !== shown &&
-        (role !== 'serve' || attachSide === 'us' || endedServe?.clientId === lastSaved?.clientId))
+  const attachText = attachSide === 'us' ? 'サーブ' : 'レシーブ'
+  const canOpenAttach = attachSide !== null && attachSide !== shown
+  const all = role === 'all'
 
   return (
-    <section className="record" aria-label={`${match.date} ${oppName}`}>
+    <section className={all ? 'record' : `record is-${role}`} aria-label={`${match.date} ${oppName}`}>
       {/* 得点・サーブ権・ラリー中の案内。iPad の横向きでは左の列に出す */}
       <div className="record-side">
         <header className="record-head">
@@ -438,7 +374,7 @@ export default function RecordScreen({
               </button>
             </span>
           )}
-          {onPractice && (
+          {onPractice && all && (
             <button type="button" className="btn btn-sm" onClick={onPractice}>
               練習モード
             </button>
@@ -499,33 +435,33 @@ export default function RecordScreen({
           </div>
         )}
 
-        <div className="row seg" role="group" aria-label="サーブ権">
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={state.serving === 'us'}
-            onClick={() => switchServing('us')}
-          >
-            自チームのサーブ
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={state.serving === 'opp'}
-            onClick={() => switchServing('opp')}
-          >
-            相手のサーブ
-          </button>
-        </div>
+        {all && (
+          <div className="row seg" role="group" aria-label="サーブ権">
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={state.serving === 'us'}
+              onClick={() => switchServing('us')}
+            >
+              自チームのサーブ
+            </button>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={state.serving === 'opp'}
+              onClick={() => switchServing('opp')}
+            >
+              相手のサーブ
+            </button>
+          </div>
+        )}
 
-        {rally && !showList && (role === 'all' || role === 'rally') && (
+        {all && rally && !showList && (
           <>
             <p className={turn === 'us' ? 'rally-hint' : 'rally-hint is-opp'}>
-              {waiting
-                ? 'ラリー中：レシーブの結果を待っています'
-                : turn === 'us'
-                  ? 'ラリー中（自チームの攻撃）：アタックを記録するか、得点したチームの数字をタップ'
-                  : 'ラリー中（相手の攻撃）：相手のスパイクを記録するか、得点したチームの数字をタップ'}
+              {turn === 'us'
+                ? 'ラリー中（自チームの攻撃）：アタックを記録するか、得点したチームの数字をタップ'
+                : 'ラリー中（相手の攻撃）：相手のスパイクを記録するか、得点したチームの数字をタップ'}
             </p>
             <div className="row seg" role="group" aria-label="ラリー中の入力">
               <button
@@ -544,25 +480,21 @@ export default function RecordScreen({
               >
                 相手のスパイク
               </button>
-              {role === 'all' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  aria-pressed={rallyTab === 'serve'}
-                  onClick={() => openRallyTab('serve')}
-                >
-                  {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-pressed={rallyTab === 'serve'}
+                onClick={() => openRallyTab('serve')}
+              >
+                {shown === 'us' ? 'サーブ' : 'レシーブ'}（付け足し）
+              </button>
             </div>
           </>
         )}
 
-        {/*
-          直前の1本への付け足し。係の端末でも、サーブ権が移ったあとに自分の1本へ付け足せるように出す
-          （この端末で保存した1本だけが対象なので、サーブ係ならサーブ、レシーブ係ならレシーブだけ）
-        */}
-        {!showList &&
+        {/* 直前の1本への付け足し。サーブ権が移ったあとも、この端末で保存した1本へ付け足せるように出す */}
+        {all &&
+          !showList &&
           !showRallyInput &&
           (view !== null ? (
             <div className="row">
@@ -573,175 +505,148 @@ export default function RecordScreen({
           ) : (
             canOpenAttach && (
               <div className="row">
-                <button type="button" className="btn btn-sm" onClick={() => {
-                    setView(attachSide)
-                    if (lastSaved) setAttach({ id: lastSaved.clientId, on: true })
-                  }}
-                >
+                <button type="button" className="btn btn-sm" onClick={() => setView(attachSide)}>
                   直前の1本（{attachText}）に付け足す
                 </button>
               </div>
             )
           ))}
 
-        {/* レシーブ係が先に記録した1本（または自分の直前の1本）に、打った側の項目を足す */}
-        {panel === 'oppServe' && endedServe && (
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setAttach({ id: endedServe.clientId, on: !attachEnded })}
-            >
-              {attachEnded ? '次の相手のサーブを入力する' : '直前の相手のサーブに付け足す'}
-            </button>
-          </div>
-        )}
-        {role === 'rally' && !showList && (attachSpike || spikeUnclaimed) && lastSpike && lastSpike.result !== 'in' && (
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setAttach({ id: lastSpike.clientId, on: !attachSpike })}
-            >
-              {attachSpike ? '付け足しを終わる' : '直前の相手のスパイクにコースを足す'}
-            </button>
-          </div>
-        )}
       </div>
-      {/* 入力欄。iPad の横向きでは右の列に出す */}
-      <div className="record-input">
-        {showList && (
-          <RecordList
-            entries={entries}
-            players={ctx.players}
-            oppPlayers={oppPlayers}
-            colSplits={colSplits}
-            onRemove={removeEntry}
-            onEdit={editEntry}
-            onClose={() => setShowList(false)}
-          />
-        )}
-
-        {/* 入力欄はどれも描いたまま隠し、一覧や付け足しに切り替えても入力途中の内容と直前の1本を残す */}
-        {rally && (
-          <div hidden={!showAttack}>
-            <RallyPanel
-              key={set.id}
-              setId={set.id}
-              players={activePlayers}
-              prevReception={prevReceptionOf(lastPlay)}
-              colSplits={colSplits}
-              onSave={savePlay}
-            />
-          </div>
-        )}
-        {(rally || spikeTarget) && (
-          <div hidden={panel !== 'dig'}>
-            <DigPanel
-              key={set.id}
-              setId={set.id}
-              players={activePlayers}
-              oppPlayers={oppPlayers}
-              onSave={savePlay}
-              mode={role === 'rally' ? 'ball' : 'all'}
-              target={spikeTarget}
-              onAddOpp={onAddOpp}
-              oppLabel={oppLabel}
-              bCandidates={bCandidates}
-            />
-          </div>
-        )}
-        {panel === 'digResult' && (
-          <DigPanel
-            key={`${set.id}:result`}
-            setId={set.id}
-            players={activePlayers}
-            oppPlayers={oppPlayers}
-            onSave={savePlay}
-            mode="receive"
-            target={waitingSpike}
-          />
-        )}
-        {panel === 'none' && (
-          <div className="role-waiting">
-            <p>{waitingText(role, panelState)}</p>
-            {canStartEarly && (
-              <button type="button" className="btn" onClick={() => setEarly(progress)}>
-                先に記録する
-              </button>
+      {!all && ownSide === null && <CourtSidePicker onChoose={chooseSide} />}
+      {role === 'arrow' && ownSide !== null && (
+        <ArrowPanel
+          key={set.id}
+          setId={set.id}
+          own={ownSide}
+          oppName={oppName}
+          rallies={rallies}
+          touches={touches}
+          points={points}
+          over={winner !== null}
+          colSplits={colSplits}
+          onSave={(rec) => {
+            setSaveError(null)
+            save(rec)
+          }}
+          onPoint={addPoint}
+          onRemove={(id) => removeIds([id])}
+          onFlip={() => chooseSide(flip(ownSide))}
+        />
+      )}
+      {role === 'detail' && ownSide !== null && (
+        <DetailPanel
+          key={set.id}
+          own={ownSide}
+          oppName={oppName}
+          rallies={rallies}
+          players={activePlayers}
+          allPlayers={ctx.players}
+          colSplits={colSplits}
+          onSave={(rec) => {
+            setSaveError(null)
+            save(rec, 'detail')
+          }}
+        />
+      )}
+      {all && (
+        <>
+          {/* 入力欄。iPad の横向きでは右の列に出す */}
+          <div className="record-input">
+            {showList && (
+              <RecordList
+                entries={entries}
+                players={ctx.players}
+                oppPlayers={oppPlayers}
+                colSplits={colSplits}
+                onRemove={removeEntry}
+                onEdit={editEntry}
+                onClose={() => setShowList(false)}
+              />
             )}
-          </div>
-        )}
-        {role === 'serve' && (
-          <div hidden={panel !== 'oppServe'}>
-            <OppServePanel
-              key={set.id}
-              setId={set.id}
-              oppPlayers={oppPlayers}
-              onSave={savePlay}
-              target={serveTarget}
-              onAddOpp={onAddOpp}
-              oppLabel={oppLabel}
-              bCandidates={bCandidates}
-            />
-          </div>
-        )}
-        <div hidden={panel !== 'serve'}>
-          <ServePanel
-            key={set.id}
-            setId={set.id}
-            players={activePlayers}
-            oppPlayers={oppPlayers}
-            onSave={savePlay}
-            removed={removed}
-            onAddOpp={onAddOpp}
-            oppLabel={oppLabel}
-            bCandidates={bCandidates}
-            recentMarks={recentMarks}
-            colSplits={colSplits}
-            onColSplitsChange={moveSplits}
-            onColSplitsCommit={commitSplits}
-          />
-        </div>
-        <div hidden={panel !== 'reception'}>
-          <ReceptionPanel
-            key={set.id}
-            setId={set.id}
-            players={activePlayers}
-            oppPlayers={oppPlayers}
-            onSave={savePlay}
-            receiveOnly={role === 'reception' || waiting === 'reception'}
-            waiting={waiting === 'reception' ? waitingReception : null}
-            attachOnly={panelState.attaching && waiting === null}
-            removed={removed}
-            onAddOpp={onAddOpp}
-            oppLabel={oppLabel}
-            bCandidates={bCandidates}
-          />
-        </div>
 
-      </div>
-      <footer className="record-foot">
-        <span className="num last-entry">
-          {lastEntry ? describeEntry(lastEntry, ctx.players, oppPlayers, colSplits) : '—'}
-        </span>
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={!lastEntry}
-          onClick={() => lastEntry && removeEntry(lastEntry)}
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          aria-pressed={showList}
-          onClick={() => setShowList((v) => !v)}
-        >
-          一覧
-        </button>
-      </footer>
+            {/* 入力欄はどれも描いたまま隠し、一覧や付け足しに切り替えても入力途中の内容と直前の1本を残す */}
+            {rally && (
+              <div hidden={!showAttack}>
+                <RallyPanel
+                  key={set.id}
+                  setId={set.id}
+                  players={activePlayers}
+                  prevReception={prevReceptionOf(lastPlay)}
+                  colSplits={colSplits}
+                  onSave={savePlay}
+                />
+              </div>
+            )}
+            {rally && (
+              <div hidden={!showDig}>
+                <DigPanel
+                  key={set.id}
+                  setId={set.id}
+                  players={activePlayers}
+                  oppPlayers={oppPlayers}
+                  onSave={savePlay}
+                  onAddOpp={onAddOpp}
+                  oppLabel={oppLabel}
+                  bCandidates={bCandidates}
+                />
+              </div>
+            )}
+            <div hidden={showList || showRallyInput || shown !== 'us'}>
+              <ServePanel
+                key={set.id}
+                setId={set.id}
+                players={activePlayers}
+                oppPlayers={oppPlayers}
+                onSave={savePlay}
+                removed={removed}
+                onAddOpp={onAddOpp}
+                oppLabel={oppLabel}
+                bCandidates={bCandidates}
+                recentMarks={recentMarks}
+                colSplits={colSplits}
+                onColSplitsChange={moveSplits}
+                onColSplitsCommit={commitSplits}
+              />
+            </div>
+            <div hidden={showList || showRallyInput || shown !== 'opp'}>
+              <ReceptionPanel
+                key={set.id}
+                setId={set.id}
+                players={activePlayers}
+                oppPlayers={oppPlayers}
+                onSave={savePlay}
+                removed={removed}
+                onAddOpp={onAddOpp}
+                oppLabel={oppLabel}
+                bCandidates={bCandidates}
+              />
+            </div>
+
+          </div>
+          <footer className="record-foot">
+            <span className="num last-entry">
+              {lastEntry ? describeEntry(lastEntry, ctx.players, oppPlayers, colSplits) : '—'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!lastEntry}
+              onClick={() => lastEntry && removeEntry(lastEntry)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-pressed={showList}
+              onClick={() => setShowList((v) => !v)}
+            >
+              一覧
+            </button>
+          </footer>
+        </>
+      )}
     </section>
   )
 }
