@@ -9,6 +9,7 @@ import type {
   RecordPart,
   ServeRecord,
   SetRecords,
+  TouchRecord,
 } from '../../contracts/index.ts'
 import { isSplitRecord, partFields } from './recordParts.ts'
 
@@ -17,6 +18,7 @@ export const TABLES = {
   reception: 'receptions',
   attack: 'attacks',
   oppAttack: 'opp_attacks',
+  touch: 'touches',
   point: 'points',
 } as const
 
@@ -84,6 +86,26 @@ export interface OppAttackRow {
   recorded_at: string
 }
 
+export interface TouchRow {
+  client_id: string
+  set_id: string
+  rally_id: string
+  no: number
+  from_side: TouchRecord['fromSide']
+  from_x: number
+  from_y: number
+  to_side: TouchRecord['toSide']
+  to_x: number
+  to_y: number
+  player_id: string | null
+  action: TouchRecord['action']
+  serve_type: TouchRecord['serveType']
+  speed: TouchRecord['speed']
+  height: TouchRecord['height']
+  grade: TouchRecord['grade']
+  toss: TouchRecord['toss']
+  recorded_at: string
+}
 export interface PointRow {
   client_id: string
   set_id: string
@@ -95,7 +117,7 @@ export interface PointRow {
   recorded_at: string
 }
 
-export type RecordRow = ServeRow | ReceptionRow | AttackRow | OppAttackRow | PointRow
+export type RecordRow = ServeRow | ReceptionRow | AttackRow | OppAttackRow | TouchRow | PointRow
 
 /** 選ぶ列。行の型と同じ */
 export const COLUMNS: Record<RecordTable, string> = {
@@ -107,6 +129,8 @@ export const COLUMNS: Record<RecordTable, string> = {
     'client_id,set_id,attacker_id,attack_type,is_back,from_x,from_y,to_x,to_y,speed,height,result,prev_reception,recorded_at',
   opp_attacks:
     'client_id,set_id,hitter_id,digger_id,from_x,from_y,to_x,to_y,speed,result,recorded_at',
+  touches:
+    'client_id,set_id,rally_id,no,from_side,from_x,from_y,to_side,to_x,to_y,player_id,action,serve_type,speed,height,grade,toss,recorded_at',
   points: 'client_id,set_id,side,cause,source_id,our_score,opp_score,recorded_at',
 }
 
@@ -183,6 +207,30 @@ export function toRow(rec: AnyRecord): { table: RecordTable; row: RecordRow } {
           to_y: rec.toY,
           speed: rec.speed,
           result: rec.result,
+          recorded_at: rec.recordedAt,
+        },
+      }
+    case 'touch':
+      return {
+        table: TABLES.touch,
+        row: {
+          client_id: rec.clientId,
+          set_id: rec.setId,
+          rally_id: rec.rallyId,
+          no: rec.no,
+          from_side: rec.fromSide,
+          from_x: rec.fromX,
+          from_y: rec.fromY,
+          to_side: rec.toSide,
+          to_x: rec.toX,
+          to_y: rec.toY,
+          player_id: rec.playerId,
+          action: rec.action,
+          serve_type: rec.serveType,
+          speed: rec.speed,
+          height: rec.height,
+          grade: rec.grade,
+          toss: rec.toss,
           recorded_at: rec.recordedAt,
         },
       }
@@ -291,6 +339,30 @@ export function oppAttackFromRow(r: OppAttackRow): OppAttackRecord {
   }
 }
 
+export function touchFromRow(r: TouchRow): TouchRecord {
+  return {
+    kind: 'touch',
+    clientId: r.client_id,
+    setId: r.set_id,
+    rallyId: r.rally_id,
+    no: r.no,
+    fromSide: r.from_side,
+    fromX: r.from_x,
+    fromY: r.from_y,
+    toSide: r.to_side,
+    toX: r.to_x,
+    toY: r.to_y,
+    playerId: r.player_id,
+    action: r.action,
+    serveType: r.serve_type,
+    speed: r.speed,
+    height: r.height,
+    grade: r.grade,
+    toss: r.toss,
+    recordedAt: iso(r.recorded_at),
+  }
+}
+
 export function pointFromRow(r: PointRow): PointRecord {
   return {
     kind: 'point',
@@ -316,6 +388,8 @@ export function recordFromRow(table: RecordTable, row: RecordRow): AnyRecord {
       return attackFromRow(row as AttackRow)
     case 'opp_attacks':
       return oppAttackFromRow(row as OppAttackRow)
+    case 'touches':
+      return touchFromRow(row as TouchRow)
     case 'points':
       return pointFromRow(row as PointRow)
   }
@@ -327,5 +401,6 @@ export const emptySetRecords = (setId: string): SetRecords => ({
   receptions: [],
   attacks: [],
   oppAttacks: [],
+  touches: [],
   points: [],
 })

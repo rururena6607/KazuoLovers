@@ -109,6 +109,8 @@ export const CAUSE_LABELS: Record<PointCause, string> = {
   opp_kill: '相手のアタック決定',
   opp_attack_error: '相手のアタックミス',
   opp_blocked: 'ブロック',
+  touch: 'ラリー',
+  foul: '反則',
   manual: 'ラリー',
 }
 

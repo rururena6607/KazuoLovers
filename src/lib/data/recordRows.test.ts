@@ -177,6 +177,7 @@ describe('toRow と fromRow', () => {
       receptions: [],
       attacks: [],
       oppAttacks: [],
+      touches: [],
       points: [],
     })
   })

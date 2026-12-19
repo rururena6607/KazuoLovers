@@ -14,6 +14,7 @@ import {
   recordFromRow,
   serveFromRow,
   toRow,
+  touchFromRow,
   type AttackRow,
   type OppAttackRow,
   type PointRow,
@@ -21,8 +22,9 @@ import {
   type RecordRow,
   type RecordTable,
   type ServeRow,
+  type TouchRow,
 } from './recordRows.ts'
-import { isWaiting } from './recordParts.ts'
+import { hasDetail, ownPartOf } from './recordParts.ts'
 import { getSupabase } from './supabaseClient.ts'
 import { startAutoRetry } from './autoRetry.ts'
 import { createIndexedDbPendingStore } from './pendingStore.ts'
@@ -54,32 +56,33 @@ export function createSupabaseRecordStore(getClient: () => SupabaseClient): Remo
       const { table, row } = toRow(rec)
       // 型のないクライアントでは、テーブルの和集合から行の型を1つに決められないので、ただのオブジェクトとして渡す
       const values: Record<string, unknown> = { ...row }
-      const waiting = isWaiting(rec)
+      const ownPart = ownPartOf(rec)
       if (!part) {
-        // レシーブ待ちは、もう行があれば上書きしない（レシーブ係の結果を in に戻さない）
+        // レシーブ待ちと矢印は、もう行があれば上書きしない（ほかの係が足した結果・詳細を消さない）
         const { error } = await getClient()
           .from(table)
-          .upsert(values, { onConflict: 'client_id', ignoreDuplicates: waiting })
+          .upsert(values, { onConflict: 'client_id', ignoreDuplicates: ownPart !== null })
         if (error) throw new Error(error.message)
-        if (!waiting) return
+        if (ownPart === null || (rec.kind === 'touch' && !hasDetail(rec))) return
       }
-      const own = partRow(rec, part ?? 'ball')
+      const own = partRow(rec, part ?? ownPart ?? 'ball')
       const { error } = await getClient().from(table).update(own).eq('client_id', rec.clientId)
       if (error) throw new Error(error.message)
     },
     async remove(clientId) {
-      // どのテーブルの記録かは clientId からは分からないので、5つとも消す（ないものは何もしない）
+      // どのテーブルの記録かは clientId からは分からないので、全部のテーブルから消す（ないものは何もしない）
       const results = await Promise.all(
         ALL_TABLES.map((t) => getClient().from(t).delete().eq('client_id', clientId)),
       )
       for (const { error } of results) if (error) throw new Error(error.message)
     },
     async listBySet(setId): Promise<SetRecords> {
-      const [serves, receptions, attacks, oppAttacks, points] = await Promise.all([
+      const [serves, receptions, attacks, oppAttacks, touches, points] = await Promise.all([
         select<ServeRow>(TABLES.serve, setId),
         select<ReceptionRow>(TABLES.reception, setId),
         select<AttackRow>(TABLES.attack, setId),
         select<OppAttackRow>(TABLES.oppAttack, setId),
+        select<TouchRow>(TABLES.touch, setId),
         select<PointRow>(TABLES.point, setId),
       ])
       return {
@@ -88,6 +91,7 @@ export function createSupabaseRecordStore(getClient: () => SupabaseClient): Remo
         receptions: receptions.map(receptionFromRow),
         attacks: attacks.map(attackFromRow),
         oppAttacks: oppAttacks.map(oppAttackFromRow),
+        touches: touches.map(touchFromRow),
         points: points.map(pointFromRow),
       }
     },

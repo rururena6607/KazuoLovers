@@ -16,7 +16,7 @@ const NO_PARTS: LocalParts = new Map()
 const recordsOf = (sets: readonly SetRecords[]): Map<string, AnyRecord> => {
   const found = new Map<string, AnyRecord>()
   for (const s of sets) {
-    for (const r of [...s.serves, ...s.receptions, ...s.attacks, ...(s.oppAttacks ?? []), ...s.points]) found.set(r.clientId, r)
+    for (const r of [...s.serves, ...s.receptions, ...s.attacks, ...(s.oppAttacks ?? []), ...(s.touches ?? []), ...s.points]) found.set(r.clientId, r)
   }
   return found
 }
@@ -32,6 +32,8 @@ const listOf = (s: SetRecords, rec: AnyRecord): AnyRecord[] => {
     case 'opp_attack':
       // 古いデータでは未設定のことがあるので、なければ作ってから返す（push した記録を落とさない）
       return (s.oppAttacks ??= [])
+    case 'touch':
+      return (s.touches ??= [])
     case 'point':
       return s.points
   }
@@ -53,6 +55,7 @@ export function overlay(
       receptions: s.receptions.filter((r) => !local.has(r.clientId)),
       attacks: s.attacks.filter((r) => !local.has(r.clientId)),
       oppAttacks: (s.oppAttacks ?? []).filter((r) => !local.has(r.clientId)),
+      touches: (s.touches ?? []).filter((r) => !local.has(r.clientId)),
       points: s.points.filter((r) => !local.has(r.clientId)),
     })
   }
@@ -65,7 +68,7 @@ export function overlay(
     const rec = base ? mergeSave(base, saved, part) : saved
     let s = bySet.get(rec.setId)
     if (!s) {
-      s = { setId: rec.setId, serves: [], receptions: [], attacks: [], oppAttacks: [], points: [] }
+      s = { setId: rec.setId, serves: [], receptions: [], attacks: [], oppAttacks: [], touches: [], points: [] }
       bySet.set(rec.setId, s)
     }
     // kind と配列の型は listOf で対応している
@@ -76,6 +79,7 @@ export function overlay(
     s.receptions.sort(byRecordedAt)
     s.attacks.sort(byRecordedAt)
     s.oppAttacks?.sort(byRecordedAt)
+    s.touches?.sort(byRecordedAt)
     s.points.sort(byRecordedAt)
   }
   return [...bySet.values()]

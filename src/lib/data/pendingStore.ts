@@ -60,6 +60,7 @@ const RECORD_KINDS: Record<AnyRecord['kind'], true> = {
   reception: true,
   attack: true,
   opp_attack: true,
+  touch: true,
   point: true,
 }
 
