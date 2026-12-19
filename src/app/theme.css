@@ -622,3 +622,194 @@ button {
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* 矢印の記録（F-28）。横向きの両面コート図と、矢印担当・詳細担当の画面 */
+.court-side-name {
+  fill: var(--mute);
+  font-size: 8px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+/* 前の矢印は薄く、いまの矢印だけを濃く出す。相手が触った矢印は赤い点線（色だけで区別しない） */
+.touch-arrow {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.touch-arrow.is-current {
+  opacity: 1;
+}
+.touch-arrow .court-arrow {
+  stroke-width: 1.6;
+}
+.touch-arrow circle {
+  fill: var(--ink);
+}
+.touch-arrow text {
+  fill: var(--bg);
+  font-size: 6px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.touch-arrow.is-opp .court-arrow {
+  stroke: var(--bad);
+  stroke-dasharray: 4 2;
+}
+.touch-arrow.is-opp circle {
+  fill: var(--bad);
+}
+.court-side-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 8px;
+  text-align: center;
+}
+.court-side-picker .btn {
+  min-height: 72px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.arrow-court,
+.arrow-buttons,
+.touch-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rally-end {
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.rally-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.touch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.touch-list .btn {
+  padding: 0 8px;
+}
+/* まだ入っていない矢印は点線の枠 */
+.touch-list .btn:not(.is-filled) {
+  border-style: dashed;
+}
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 4px;
+}
+.touch-actions > .btn {
+  padding: 0 4px;
+}
+/* 矢印担当・詳細担当の画面は、横幅いっぱいに使う */
+.app-main:has(.is-arrow, .is-detail) {
+  max-width: 1180px;
+}
+.app-main:has(.is-arrow, .is-detail) > :not(:has(.is-arrow, .is-detail)) {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.court.court-wide:not(.court-full) {
+  max-width: 100%;
+}
+/* 横向き：左にコート図、右に得点とボタン。コート図は画面の高さに収める（1.98 は横÷縦） */
+@media (orientation: landscape) {
+  .record.is-arrow,
+  .record.is-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 26%);
+    grid-template-rows: auto 1fr;
+    column-gap: 10px;
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+  .record.is-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 44%);
+  }
+  .is-arrow > .arrow-court,
+  .is-detail > .arrow-court,
+  .is-arrow > .court-side-picker,
+  .is-detail > .court-side-picker,
+  .is-detail > .role-waiting {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .is-arrow > .record-side,
+  .is-detail > .record-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .is-arrow > .arrow-buttons,
+  .is-detail > .touch-edit {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .court.court-wide:not(.court-full) {
+    max-width: min(100%, calc((100dvh - var(--tabbar-h) - 64px) * 1.98));
+  }
+  .is-arrow .record-head {
+    flex-wrap: wrap;
+  }
+}
+/* スマホの横向き：高さがないので、得点と見出しを小さくする */
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-arrow .score-num,
+  .is-detail .score-num {
+    font-size: 28px;
+  }
+  .is-arrow .record-head,
+  .is-detail .record-head {
+    gap: 4px;
+    font-size: 11px;
+  }
+  /* 詳細担当は、右の列を全部入力に使う。得点はコート図の下 */
+  .record.is-detail {
+    grid-template-rows: auto auto 1fr;
+  }
+  .is-detail > .arrow-court {
+    grid-row: 1;
+  }
+  .is-detail > .record-side {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .is-detail > .touch-edit {
+    grid-row: 1 / span 3;
+    align-self: start;
+    gap: 4px;
+  }
+  .is-detail > .touch-edit .btn {
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .is-arrow .rally-end {
+    min-height: 48px;
+    padding: 0 4px;
+    font-size: 15px;
+  }
+}
+/* スマホの縦向き：詳細担当は入力を先に出し、コート図は下に置く（スクロールなしで1本分を入れられるように） */
+@media (orientation: portrait) and (max-width: 699.98px) {
+  .is-detail > .arrow-court {
+    display: contents;
+  }
+  .is-detail .court-wide {
+    order: 1;
+  }
+  .is-detail .score-num {
+    font-size: 28px;
+  }
+}

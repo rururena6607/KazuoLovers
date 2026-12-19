@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachToReception,
-  buildOppServe,
   buildReception,
-  completeReception,
   emptyReceptionDraft,
   type ReceptionDraft,
 } from './reception.ts'
@@ -17,41 +15,6 @@ const draft: ReceptionDraft = {
   oppServeSpeed: 'fast',
   oppServeFromX: 0.2,
 }
-
-describe('係に分かれた記録（F-14、6 章「係の順番」）', () => {
-  const waiting = buildOppServe(draft, 'in', ids)
-
-  it('サーブ係の「入った」は、打った側の項目だけを入れたレシーブ待ちになる', () => {
-    expect(waiting).toMatchObject({
-      result: 'in',
-      receiverId: null,
-      atX: null,
-      atY: null,
-      oppServerId: 'o9',
-      oppServeType: 'jump_float',
-      oppServeSpeed: 'fast',
-      oppServeFromX: 0.2,
-    })
-    expect(buildOppServe(draft, 'opp_miss', ids).result).toBe('opp_miss')
-  })
-
-  it('レシーブ係の結果を足しても、打った側の項目と clientId・時刻は変わらない', () => {
-    const own = { ...emptyReceptionDraft(), receiverId: 'p3', at: { x: 0.1, y: 0.2 } }
-    expect(completeReception(waiting, own, 'B')).toEqual({ ...waiting, receiverId: 'p3', atX: 0.1, atY: 0.2, result: 'B' })
-  })
-
-  it('受けた選手がいなければ足さない（テーブルの制約）', () => {
-    expect(completeReception(waiting, emptyReceptionDraft(), 'ace')).toBeNull()
-  })
-
-  it('相手のサーブの速さ・打った位置を、あとから付け足せる', () => {
-    expect(attachToReception(waiting, { oppServeSpeed: 'slow', oppServeFromX: 0.9 })).toMatchObject({
-      oppServeSpeed: 'slow',
-      oppServeFromX: 0.9,
-      oppServerId: 'o9',
-    })
-  })
-})
 
 describe('buildReception', () => {
   it('A〜D は受けた選手がいないと作らない', () => {
@@ -102,6 +65,16 @@ describe('attachToReception', () => {
     const rec = buildReception(draft, 'B', ids)
     if (!rec) throw new Error('作れない')
     expect(attachToReception(rec, { at: null })).toMatchObject({ atX: null, atY: null })
+  })
+
+  it('相手のサーブの速さ・打った位置を、あとから付け足せる', () => {
+    const rec = buildReception(draft, 'B', ids)
+    if (!rec) throw new Error('作れない')
+    expect(attachToReception(rec, { oppServeSpeed: 'slow', oppServeFromX: 0.9 })).toEqual({
+      ...rec,
+      oppServeSpeed: 'slow',
+      oppServeFromX: 0.9,
+    })
   })
 
   it('種類だけを付け足すと、ほかの項目は変えない', () => {
